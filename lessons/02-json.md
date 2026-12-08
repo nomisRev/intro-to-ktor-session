@@ -289,14 +289,14 @@ val ContentNegotiation = createRouteScopedPlugin(
 
 # Plug-ins refine the _pipeline_
 
-<KtorPipeline style="position: absolute; top: 50%; left: 0; right: 0; margin: 0 auto; transform: translateY(-50%);" />
+<KtorPipeline plugin="ContentNegotiation" expand-plugin incoming="convertRequestBody" outgoing="convertResponseBody" style="position: absolute; top: 55%; left: 0; right: 0; margin: 0 auto; transform: translateY(-50%);" />
 
 ---
 
 # The handler responds with the object
 
-<DrawnAnnotation text="install(ProductJson)" label="Registered once; the hook runs on every response" :geometry="{ label: { x: 0.5551, y: 0.2546, width: 0.475 } }" />
-<DrawnAnnotation text="call.respond(product)" label="No `Json`, no content type: the handler returns a value" :geometry="{ label: { x: 0.629, y: 0.4921, width: 0.509 } }" />
+<DrawnAnnotation text="call.receive()" on="0" label="Goes through `ContentNegotiation`'s `convertRequestBody`" :geometry="{ label: { x: 0.7167, y: 0.4058, width: 0.3713 } }" />
+<DrawnAnnotation text="call.respond(result)" on="1" label="No `Json`, no content type: the handler returns a value" :geometry="{ label: { x: 0.5117, y: 0.5622, width: 0.5090 }, connector: { type: 'quadratic', start: { x: 0.3494, y: 0.5539 }, control: { x: 0.3624, y: 0.5592 }, end: { x: 0.3754, y: 0.5539 } } }" />
 
 ```kotlin
 import io.ktor.http.HttpStatusCode.Companion.NotFound
@@ -308,12 +308,13 @@ import io.ktor.server.routing.routing
 import io.ktor.server.util.getValue
 
 fun Application.module(products: ProductService) {
-  install(ProductJson)
+  install(ContentNegotiation) { json() } // [!this ContentNegotiationConfig]
+  
   routing {
-    get("/products/{id}") {
-      val id: Long by call.pathParameters
-      val product = products.find(id) ?: return@get call.respond(NotFound)
-      call.respond(product)
+    post("/products/") {
+      val product: CreateProduct = call.receive()
+      val result: NewProduct = products.insert(product)
+      call.respond(result)
     }
   }
 }

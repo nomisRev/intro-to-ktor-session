@@ -4,6 +4,9 @@ import { computed } from 'vue'
 const props = defineProps({
   /** Name of the plugin drawn next to the handler on both rows; empty keeps the anonymous `Plugin` cards. */
   plugin: { type: String, default: '' },
+  expandPlugin: { type: Boolean, default: false },
+  incoming: { type: String, default: '' },
+  outgoing: { type: String, default: '' },
 })
 
 /** Splits a camel-case plugin name into the words a card may wrap between. */
@@ -13,6 +16,7 @@ const pluginWords = computed(() => props.plugin.split(/(?=[A-Z])/))
 <template>
   <div
     class="ktor-pipeline"
+    :class="{ 'ktor-pipeline--expanded': expandPlugin }"
     role="img"
     :aria-label="plugin
       ? `A request enters Routing, passes through the installed plugins, the last of them ${plugin}, and reaches the handler; the response leaves the handler and passes back through ${plugin} and the other plugins, then Routing.`
@@ -23,27 +27,24 @@ const pluginWords = computed(() => props.plugin.split(/(?=[A-Z])/))
     <div class="pipeline-arrow pipeline-arrow--right" aria-hidden="true"><i></i><svg viewBox="0 0 12 20"><path d="M2 2 L10 10 L2 18" /></svg></div>
     <div class="pipeline-card pipeline-card--plugin pipeline-card--routing">Routing</div>
     <div class="pipeline-arrow pipeline-arrow--right" aria-hidden="true"><i></i><svg viewBox="0 0 12 20"><path d="M2 2 L10 10 L2 18" /></svg></div>
-    <div v-if="plugin" class="pipeline-card pipeline-card--plugin pipeline-card--named"><span><template v-for="(word, index) in pluginWords" :key="index"><wbr v-if="index > 0">{{ word }}</template></span></div>
+    <div v-if="plugin" class="pipeline-card pipeline-card--plugin pipeline-card--named"><span><template v-for="(word, index) in pluginWords" :key="index"><wbr v-if="index > 0">{{ word }}</template></span><span v-if="incoming" class="pipeline-note pipeline-note--incoming"><span class="pipeline-note-direction">incoming →</span> {{ incoming }}</span></div>
     <div v-else class="pipeline-card pipeline-card--plugin">Plugin</div>
-    <div class="pipeline-arrow pipeline-arrow--right" aria-hidden="true"><i></i><svg viewBox="0 0 12 20"><path d="M2 2 L10 10 L2 18" /></svg></div>
-    <div class="pipeline-card pipeline-card--more">…</div>
+    <div v-if="!expandPlugin" class="pipeline-arrow pipeline-arrow--right" aria-hidden="true"><i></i><svg viewBox="0 0 12 20"><path d="M2 2 L10 10 L2 18" /></svg></div>
+    <div v-if="!expandPlugin" class="pipeline-card pipeline-card--more">…</div>
     <div class="pipeline-arrow pipeline-arrow--right" aria-hidden="true"><i></i><svg viewBox="0 0 12 20"><path d="M2 2 L10 10 L2 18" /></svg></div>
     <div class="pipeline-card pipeline-card--handler">handler</div>
-
-    <!-- Turn: the handler's result becomes the response -->
-    <div class="pipeline-turn" aria-hidden="true"><i></i><svg viewBox="0 0 20 12"><path d="M2 2 L10 10 L18 2" /></svg></div>
 
     <!-- Response row: right to left -->
     <div class="pipeline-card pipeline-card--message pipeline-card--response">response</div>
     <div class="pipeline-arrow pipeline-arrow--left" aria-hidden="true"><svg viewBox="0 0 12 20"><path d="M10 2 L2 10 L10 18" /></svg><i></i></div>
     <div class="pipeline-card pipeline-card--plugin pipeline-card--routing">Routing</div>
     <div class="pipeline-arrow pipeline-arrow--left" aria-hidden="true"><svg viewBox="0 0 12 20"><path d="M10 2 L2 10 L10 18" /></svg><i></i></div>
-    <div v-if="plugin" class="pipeline-card pipeline-card--plugin pipeline-card--named"><span><template v-for="(word, index) in pluginWords" :key="index"><wbr v-if="index > 0">{{ word }}</template></span></div>
+    <div v-if="plugin" class="pipeline-card pipeline-card--plugin pipeline-card--named"><span><template v-for="(word, index) in pluginWords" :key="index"><wbr v-if="index > 0">{{ word }}</template></span><span v-if="outgoing" class="pipeline-note pipeline-note--outgoing"><span class="pipeline-note-direction">outgoing ←</span> {{ outgoing }}</span></div>
     <div v-else class="pipeline-card pipeline-card--plugin">Plugin</div>
+    <div v-if="!expandPlugin" class="pipeline-arrow pipeline-arrow--left" aria-hidden="true"><svg viewBox="0 0 12 20"><path d="M10 2 L2 10 L10 18" /></svg><i></i></div>
+    <div v-if="!expandPlugin" class="pipeline-card pipeline-card--more">…</div>
     <div class="pipeline-arrow pipeline-arrow--left" aria-hidden="true"><svg viewBox="0 0 12 20"><path d="M10 2 L2 10 L10 18" /></svg><i></i></div>
-    <div class="pipeline-card pipeline-card--more">…</div>
-    <div class="pipeline-arrow pipeline-arrow--left" aria-hidden="true"><svg viewBox="0 0 12 20"><path d="M10 2 L2 10 L10 18" /></svg><i></i></div>
-    <div class="pipeline-card pipeline-card--handler">handler</div>
+
   </div>
 </template>
 
@@ -61,6 +62,8 @@ const pluginWords = computed(() => props.plugin.split(/(?=[A-Z])/))
   margin: 2.4rem auto 1rem;
   isolation: isolate;
 }
+
+.ktor-pipeline--expanded .pipeline-card--named { grid-column: span 3; }
 
 .pipeline-card {
   display: flex;
@@ -146,38 +149,15 @@ const pluginWords = computed(() => props.plugin.split(/(?=[A-Z])/))
 .pipeline-arrow--left { color: var(--pipeline-pink); }
 .pipeline-arrow--left svg { margin-right: -2px; }
 
-/* The vertical turn under the handler, from the request row to the response row. */
-.pipeline-turn {
-  display: flex;
-  flex-direction: column;
-  grid-column: 9;
-  align-items: center;
-  padding: 0.35rem 0;
-  color: var(--pipeline-pink);
-}
-.pipeline-turn i {
-  display: block;
-  flex: 1 1 0;
-  width: 3px;
-  border-radius: 2px;
-  background: currentColor;
-  opacity: 0.85;
-}
-.pipeline-turn svg {
-  flex: 0 0 auto;
-  width: 1.15rem;
-  height: 0.7rem;
-  margin-top: -2px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  opacity: 0.85;
-}
-
-/* Response row aligns with the request row, including Routing. */
+/* Keep both paths aligned around one handler spanning their full height. */
+.ktor-pipeline > * { grid-row: 1; }
+.ktor-pipeline > .pipeline-card--response,
+.ktor-pipeline > .pipeline-card--response ~ * { grid-row: 3; }
 .pipeline-card--response { grid-column: 1; }
+.ktor-pipeline > .pipeline-card--handler {
+  grid-column: 9;
+  grid-row: 1 / 4;
+}
 
 html.dark .ktor-pipeline { --pipeline-surface: rgb(35 34 42 / 92%); }
 html.dark .pipeline-card { box-shadow: 0 0.55rem 1.45rem rgb(0 0 0 / 24%); }
@@ -193,4 +173,30 @@ html.dark .pipeline-card--named {
 }
 .pipeline-card--more { box-shadow: none; }
 html.dark .pipeline-card--routing { color: var(--pipeline-pink); }
+/* Give the annotated flow more room while preserving the other diagrams. */
+.ktor-pipeline--expanded {
+  grid-template-rows: 6rem 5rem 6rem;
+}
+/* Wide named cards use the same typography as Routing. */
+.ktor-pipeline--expanded .pipeline-card--named {
+  position: relative;
+  font-family: inherit;
+  font-size: 1.55rem;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+.pipeline-note {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-family: var(--slidev-font-mono);
+  font-size: 1.35rem;
+  font-weight: 500;
+  font-style: italic;
+  letter-spacing: -0.02em;
+}
+.pipeline-note-direction { font-family: var(--slidev-font-sans); font-weight: 700; font-style: normal; margin-right: 0.35rem; }
+.pipeline-note--incoming { bottom: calc(100% + 1.2rem); color: var(--pipeline-purple); }
+.pipeline-note--outgoing { top: calc(100% + 1.2rem); color: var(--pipeline-pink); }
 </style>

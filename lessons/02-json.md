@@ -328,82 +328,67 @@ plugin is.
 
 ---
 
-# One type, one direction, one format
-
-> Still missing: other types, request bodies, `Accept`, unsupported media types
-
-<DrawnAnnotation text="406 Not Acceptable" label="An `Info` object: nothing knows how to send it" color="red" :geometry="{ label: { x: 0.7309, y: 0.7928, width: 0.441 } }" />
-
-```kotlin
-import io.ktor.server.application.Application
-import io.ktor.server.application.install
-import io.ktor.server.response.respond
-import io.ktor.server.routing.get
-import io.ktor.server.routing.routing
-
-fun Application.module() {
-  install(ProductJson)
-  routing {
-    get("/products/1") { call.respond(Product(1, "Keyboard")) }
-    get("/public/info") { call.respond(Info("catalogue")) }
-  }
-}
-```
-```console
-GET /products/1  ->  200 OK
-  Content-Type: application/json
-  {"id":1,"name":"Keyboard"}
-GET /public/info  ->  406 Not Acceptable
-```
-
-<!--
-Run of `Demo9Kt`. The second type is already too much. The `version` is
-missing from the first body as well: plain `Json` does not encode default
-values, Ktor's `json()` does. Every gap on this slide is a responsibility
-the built-in plugin takes over.
--->
-
----
-
-# `ContentNegotiation` takes over the conversion
-
-<DrawnAnnotation text="install(ContentNegotiation)" label="Connects converters to `receive` and `respond`" :geometry="{ label: { x: 0.6178, y: 0.3076, width: 0.4437 } }" />
-<DrawnAnnotation text="json()" label="Registers kotlinx.serialization for `application/json`" :geometry="{ label: { x: 0.5221, y: 0.37, width: 0.4986 } }" />
+# An unsupported `Accept` returns 406
 
 ```kotlin
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.response.respond
+import io.ktor.server.routing.get
+import io.ktor.server.routing.routing
+import kotlinx.serialization.Serializable
 
-fun Application.module(products: ProductService) {
-  install(ContentNegotiation) { json() } // [!this ContentNegotiationConfig]
-  routes(products)
+@Serializable
+data class Info(val service: String)
+
+fun Application.module() {
+  install(ContentNegotiation) { json() }
+  routing {
+    get("/public/info") { call.respond(Info("catalogue")) }
+  }
 }
+```
+```console
+GET /public/info
+Accept: application/xml
+-> 406 Not Acceptable
+```
+
+---
+
+# A missing serializer returns 500
+
+```kotlin
+import io.ktor.serialization.kotlinx.json.json
+import io.ktor.server.application.Application
+import io.ktor.server.application.install
+import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.response.respond
+import io.ktor.server.routing.get
+import io.ktor.server.routing.routing
+
+// Missing @Serializable
+data class Info(val service: String)
+
+fun Application.module() {
+  install(ContentNegotiation) { json() }
+  routing {
+    get("/public/info") { call.respond(Info("catalogue")) }
+  }
+}
+```
+```console
+GET /public/info
+Accept: application/json
+-> 500 Internal Server Error
 ```
 
 <!--
-Any `@Serializable` type, both directions, chosen by `Content-Type` and
-`Accept`. The handlers of the previous slide do not change: they still
-call `respond` with an object.
--->
-
----
-class: table-slide
----
-
-# Three components, three jobs
-
-| Component | Job |
-| --- | --- |
-| kotlinx.serialization | Converts Kotlin values and JSON |
-| `ContentNegotiation` | Connects converters to HTTP `receive` and `respond` |
-| Ktor's plugin machinery | Provides the hooks where that processing happens |
-
-<!--
-Keep these apart for the rest of the session. A serialization problem, a
-negotiation problem, and a hook-order problem look alike in a stack trace
-and are fixed in three different places.
+Verified on Ktor 3.6.0 with no custom exception mapping. Negotiation finds
+the JSON converter, but serialization fails because Info has no serializer.
+Add @Serializable with the Kotlin serialization compiler plugin enabled.
 -->
 
 ---
@@ -437,12 +422,6 @@ fun Route.createProduct() {
   }
 }
 ```
-
-<!--
-The constructor is the contract: no annotations beyond `@Serializable`,
-nullability and defaults say what a client may leave out. The handler
-echoes for now; persistence comes after the break.
--->
 
 ---
 

@@ -77,6 +77,9 @@ Jetty, and Tomcat are other artifacts behind the same `embeddedServer`.
 # Application in a lambda
 
 ```kotlin
+import io.ktor.server.routing.routing
+import io.ktor.server.routing.get
+import io.ktor.server.response.respondText
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
 
@@ -109,6 +112,8 @@ magic-move
 import io.ktor.server.application.Application
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
+import io.ktor.server.routing.get
+import io.ktor.server.response.respondText
 import io.ktor.server.routing.routing
 
 fun main() {
@@ -139,7 +144,11 @@ test passes.
 <DrawnAnnotation text="module()" label="The function `main` calls" on="1"  :geometry="{ label: { x: 0.6537, y: 0.4324, width: 0.5708 }, connector: { type: 'quadratic', start: { x: 0.5130, y: 0.3664 }, control: { x: 0.5161, y: 0.3961 }, end: { x: 0.5313, y: 0.4099 } } }"/>
 <DrawnAnnotation text="client" on="2" label="Comes from ApplicationTestBuilder" :geometry="{ label: { x: 0.6436, y: 0.4764 }, connector: { type: 'quadratic', start: { x: 0.3162, y: 0.4625 }, control: { x: 0.3684, y: 0.4971 }, end: { x: 0.4663, y: 0.4807 } } }"/>
 
+<DrawnAnnotation text="assertEquals" on="3" label="Expected, actual: kotlin.test assertions work with power-assert" :geometry="{ label: { x: 0.6014, y: 0.6562, width: 0.4200 }, connector: { type: 'quadratic', start: { x: 0.2116, y: 0.6056 }, control: { x: 0.2851, y: 0.6677 }, end: { x: 0.4067, y: 0.6667 } } }" />
+<DrawnAnnotation text="assertEquals" :line="9" on="3" label="Expected, actual: kotlin.test assertions work with power-assert" :geometry="{ label: { x: 0.6014, y: 0.6562, width: 0.4200 }, connector: { type: 'quadratic', start: { x: 0.2116, y: 0.6056 }, control: { x: 0.2851, y: 0.6677 }, end: { x: 0.4067, y: 0.6667 } } }" />
+
 ```kotlin
+import io.ktor.client.statement.bodyAsText
 import io.ktor.client.request.get
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.testApplication
@@ -148,13 +157,13 @@ import kotlin.test.assertEquals
 
 class CatalogueTest {
   @Test
-  fun `a missing product is a 404`() = testApplication { // [!this ApplicationTestBuilder]
+  fun `the root returns a greeting`() = testApplication { // [!this ApplicationTestBuilder]
     application { module() } // [!this Application]
 
     val response = client.get("/")
 
     assertEquals(HttpStatusCode.OK, response.status)
-    assertEquals("Hello World!", response.bodyAsText())
+    assertEquals("Hello world!", response.bodyAsText())
   }
 }
 ```
@@ -169,6 +178,181 @@ deployment. That distinction comes back in the last part.
 
 ---
 
+# See the values with power-assert
+
+```kotlin no-compile
+val response = client.get("/")
+assertEquals("Hello World!", response.bodyAsText())
+```
+
+```text
+assertEquals("Hello World!", response.bodyAsText())
+                            |        |
+                            |        Hello world!
+                            HttpResponse[http://localhost/, 200 OK]
+
+Expected <Hello World!>, actual <Hello world!>.
+```
+
+The expression and its values, right where the assertion failed.
+
+<!--
+Deliberate failure: uppercase W in the expected value. Console excerpt is
+illustrative; response formatting depends on the client engine.
+Power-assert instruments assertion calls at compile time.
+Source: https://kotlinlang.org/docs/power-assert.html
+-->
+
+---
+
+# Add power-assert to Gradle
+
+<DrawnAnnotation text="plugin.power-assert" />
+<DrawnAnnotation text="functions" label="By default only `kotlin.assert`"  :geometry="{ label: { x: 0.4046, y: 0.7735 }, connector: { type: 'quadratic', start: { x: 0.1813, y: 0.7431 }, control: { x: 0.2201, y: 0.7453 }, end: { x: 0.2514, y: 0.7644 } } }"/>
+
+```kotlin gradle
+import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
+
+plugins {
+  kotlin("jvm") version "2.4.20"
+  kotlin("plugin.power-assert") version "2.4.20"
+}
+
+dependencies {
+  testImplementation(kotlin("test"))
+}
+
+@OptIn(ExperimentalKotlinGradlePluginApi::class)
+powerAssert {
+  functions = listOf("kotlin.test.assertEquals")
+}
+```
+
+<!--
+Existing assertions keep working. The compiler adds the diagnostic values.
+Source: https://kotlinlang.org/docs/power-assert.html
+-->
+
+---
+
+# Configuration is a data class
+
+```kotlin
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class Config(val host: String, val port: Int)
+```
+
+```yaml
+# src/main/resources/application.yaml
+host: "$HOST:0.0.0.0"
+port: "$PORT:8080"
+```
+
+<!--
+The Kotlin serialization compiler plugin uses the same version as Kotlin:
+kotlin("plugin.serialization") version "2.4.20".
+The YAML defaults allow local startup; environment variables override them.
+-->
+
+---
+
+# Load it with `ApplicationConfig`
+
+<DrawnAnnotation text="ApplicationConfig(&quot;application.yaml&quot;)" label="Read the file, and resolve variables" on="0"  :geometry="{ label: { x: 0.7782, y: 0.3961 }, connector: { type: 'quadratic', start: { x: 0.5254, y: 0.3737 }, control: { x: 0.5572, y: 0.3933 }, end: { x: 0.6010, y: 0.3980 } } }"/>
+<DrawnAnnotation text="getAs<Config>" label="deserialize into `Config`" on="1"  :geometry="{ label: { x: 0.4763, y: 0.3928 }, connector: { type: 'quadratic', start: { x: 0.2368, y: 0.4092 }, control: { x: 0.2982, y: 0.4212 }, end: { x: 0.3596, y: 0.3984 } } }"/>
+<DrawnAnnotation text="ktor-server-config-yaml" label="HOCON and Yaml support" on="2" />
+
+```kotlin
+import io.ktor.server.config.ApplicationConfig
+import io.ktor.server.config.getAs
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class Config(val host: String, val port: Int)
+
+val config = ApplicationConfig("application.yaml")
+  .getAs<Config>()
+```
+
+```kotlin gradle
+dependencies {
+  implementation("io.ktor:ktor-server-config-yaml:3.6.0")
+}
+```
+
+<!--
+Same pattern as ktor-fundamentals and opinionated-ktor-services, lesson 2.
+Missing required fields or invalid types fail during loading.
+-->
+
+---
+
+# Configure `embeddedServer`
+
+```kotlin
+import io.ktor.server.config.ApplicationConfig
+import io.ktor.server.config.getAs
+import io.ktor.server.engine.embeddedServer
+import io.ktor.server.netty.Netty
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class Config(val host: String, val port: Int)
+
+fun main() {
+  val config = ApplicationConfig("application.yaml").getAs<Config>()
+  embeddedServer(Netty, host = config.host, port = config.port) {
+    module()
+  }.start(wait = true)
+}
+```
+
+---
+magic-move
+---
+
+# Pass `ProductService` to the module
+
+```kotlin
+@Serializable
+data class Config(val host: String, val port: Int, val dataSource: DataSource)
+
+fun main() {
+  val config = ApplicationConfig("application.yaml").getAs<Config>()
+  val dependencies = dependencies(config.dataSource) 
+  embeddedServer(Netty, host = config.host, port = config.port) {
+    module(dependencies)
+  }.start(wait = true)
+}
+```
+
+---
+magic-move
+---
+
+# Pass `ProductService` to the module
+
+```kotlin
+@Serializable
+data class Config(val host: String, val port: Int, val dataSource: DataSource)
+
+fun main() {
+  val config = ApplicationConfig("application.yaml").getAs<Config>()
+  val dependencies = dependencies(config.dataSource) 
+  embeddedServer(Netty, host = config.host, port = config.port) {
+    module(dependencies)
+  }.start(wait = true)
+}
+
+fun Application.module(dependencies: Dependencies) {
+  productRoutes(dependencies.products)
+}
+```
+
+---
+
 # A route is a path and a handler
 
 <DrawnAnnotation text="get(&quot;/products/{id}&quot;)" on="0" :geometry="{ label: { x: 0.7349, y: 0.3061, width: 0.3014 } }" />
@@ -176,6 +360,118 @@ deployment. That distinction comes back in the last part.
 
 <DrawnAnnotation text="products: ProductService" on="1" />
 <DrawnAnnotation text="products.find(id)" label="Call into business logic" on="1" :geometry="{ label: { x: 0.6802, y: 0.4054 }, connector: { type: 'quadratic', start: { x: 0.4729, y: 0.4534 }, control: { x: 0.5223, y: 0.4583 }, end: { x: 0.5693, y: 0.4257 } } }"/>
+
+<DrawnAnnotation text="call.respond(HttpStatusCode.NotFound)" on="2" />
+<DrawnAnnotation text="call.respondText(product.name)" on="2" label="`respond` to the incoming `call`"  :geometry="{ label: { x: 0.4745, y: 0.6711 } }"/>
+
+```kotlin
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.Application
+import io.ktor.server.response.respond
+import io.ktor.server.response.respondText
+import io.ktor.server.routing.get
+import io.ktor.server.routing.get
+import io.ktor.server.response.respondText
+import io.ktor.server.routing.routing
+import io.ktor.server.util.getValue
+
+fun Application.productRoutes(products: ProductService) =
+  routing { // [!this Routing]
+    get("/products/{id}") { // [!this RoutingContext]
+      val id: Long by call.pathParameters
+      
+      val product = products.find(id)
+      
+      if (product == null) call.respond(HttpStatusCode.NotFound)
+      else call.respondText(product.name) // [!smartcast product]
+    }
+}
+```
+
+---
+
+# Route testing
+
+```kotlin no-compile
+class StubProductService : ProductService {
+  override suspend fun find(id: Long) = Product(id, "Coffee")
+  override suspend fun create(new: NewProduct) = error("Not used")
+  override suspend fun rename(id: Long, name: String, expected: Int) =
+    error("Not used")
+}
+
+class ProductRouteTest {
+  @Test
+  fun getCoffeeById() = testApplication {
+    application { module(StubProductService()) }
+    val actual = client.get("/products/42").bodyAsText()
+    assertEquals("Coffee", actual)
+  }
+}
+```
+
+---
+
+# Integration testing
+
+```kotlin
+val postgreSQL = PostgreSQLContainer("postgres:17-alpine").apply { it.start() }
+val database = Database.connect(
+  postgreSQL.jdbcUrl,
+  user = postgreSQL.username,
+  password = postgreSQL.password
+)
+
+class ProductRouteTest {
+  @Test
+  fun getCoffeeById() = testApplication {
+    application { module(ExposedProducts(database)) }
+    val response = client.get("/products/42")
+    assertEquals(HttpStatusCode.NotFound, response.status)
+  }
+}
+
+```
+
+---
+
+# Integration testing
+
+<DrawnAnnotation text="withProductCatalog" on="0" label="Place common boilerplate in a (test) builder"  :geometry="{ label: { x: 0.5850, y: 0.3220 }, connector: { type: 'quadratic', start: { x: 0.3037, y: 0.3660 }, control: { x: 0.3378, y: 0.3634 }, end: { x: 0.3698, y: 0.3362 } } }"/>
+<DrawnAnnotation text="TestApplicationBuilder" on="1" label="Original Ktor DSL"  :geometry="{ label: { x: 0.7669, y: 0.4861 } }"/>
+<DrawnAnnotation text="context(TestProductCatalog)" on="2" label="Extend DSL with custom domain utilities"  :geometry="{ label: { x: 0.7755, y: 0.4683, width: 0.3192 }, connector: { type: 'quadratic', start: { x: 0.4604, y: 0.4159 }, control: { x: 0.5372, y: 0.4572 }, end: { x: 0.6839, y: 0.4499 } } }"/>
+<DrawnAnnotation text="getCoffeeById" on="3" label="Test only contains relevant testing logic"  :geometry="{ label: { x: 0.6030, y: 0.6770 }, connector: { type: 'quadratic', start: { x: 0.2713, y: 0.7911 }, control: { x: 0.3396, y: 0.7156 }, end: { x: 0.4086, y: 0.6880 } } }"/>
+
+```kotlin
+val postgreSQL = PostgreSQLContainer("postgres:17-alpine").apply { it.start() }
+val database = Database.connect(postgreSQL.jdbcUrl, user = postgreSQL.username, password = postgreSQL.password)
+
+fun withProductCatalog(
+  block: context(TestProductCatalog) TestApplicationBuilder.() -> Unit
+) = testApplication {
+  application { module(ExposedProducts(database)) }
+  block()
+}
+
+class ProductRouteTest {
+  @Test
+  fun getCoffeeById() = withProductCatalog {
+    val response = client.get("/products/42")
+    assertEquals(HttpStatusCode.NotFound, response.status)
+  }
+}
+
+```
+
+---
+
+# A route is a path and a handler
+
+<DrawnAnnotation text="get(&quot;/products/{id}&quot;)" on="0" :geometry="{ label: { x: 0.7349, y: 0.3061, width: 0.3014 } }" />
+<DrawnAnnotation text="Long by call.pathParameters" label="Typed by delegation:\n`/products/abc` is a `400`" on="0" :geometry="{ label: { x: 0.7472, y: 0.3671, width: 0.4368 }, connector: { type: 'quadratic', start: { x: 0.5218, y: 0.3206 }, control: { x: 0.5818, y: 0.3152 }, end: { x: 0.6385, y: 0.3635 } } }" />
+
+<DrawnAnnotation text="products: ProductService" on="1" />
+<DrawnAnnotation text="products.find(id)" label="Call into business logic" on="1" :geometry="{ label: { x: 0.6901, y: 0.3790 }, connector: { type: 'quadratic', start: { x: 0.4738, y: 0.4118 }, control: { x: 0.5232, y: 0.4167 }, end: { x: 0.5702, y: 0.3841 } } }"/>
 
 <DrawnAnnotation text="call.respond(HttpStatusCode.NotFound)" on="2" />
 <DrawnAnnotation text="call.respondText(product.name)" on="2" label="`respond` to the incoming `call`"  :geometry="{ label: { x: 0.4741, y: 0.6851 } }"/>
@@ -186,11 +482,12 @@ import io.ktor.server.application.Application
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
+import io.ktor.server.routing.get
+import io.ktor.server.response.respondText
 import io.ktor.server.routing.routing
 import io.ktor.server.util.getValue
 
-fun Application.module(products: ProductService) {
-  routing { // [!this Routing]
+fun Application.module(products: ProductService) = routing { // [!this Routing]
     get("/products/{id}") { // [!this RoutingContext]
       val id: Long by call.pathParameters
       
@@ -200,12 +497,37 @@ fun Application.module(products: ProductService) {
       else call.respondText(product.name) // [!smartcast product]
     }
   }
-}
 ```
 
-<!--
-The receiver changes with each brace: `Routing` offers `get` and `route`,
-`RoutingContext` offers `call`. The handler is a suspending lambda and runs
-when a request matches, not when `routing` runs. Plain text for now: JSON
-is the next part, and the reason to look underneath the DSL.
--->
+---
+magic-move
+---
+
+# A route is a path and a handler
+
+<DrawnAnnotation text="queryParameters" on="0" label="Typed delegation also exists for queryParameters" :geometry="{ label: { x: 0.7955, y: 0.3347, width: 0.2962 }, connector: { type: 'quadratic', start: { x: 0.5961, y: 0.3629 }, control: { x: 0.6202, y: 0.3741 }, end: { x: 0.6765, y: 0.3269 } } }"/>
+<DrawnAnnotation text="Boolean" on="1" label="All builtin Kotlin & Java types\nincluding collections, nullable types and enums" :geometry="{ label: { x: 0.7622, y: 0.3497, width: 0.2839 }, connector: { type: 'quadratic', start: { x: 0.3107, y: 0.3718 }, control: { x: 0.4757, y: 0.4006 }, end: { x: 0.6406, y: 0.3503 } } }"/>
+
+```kotlin
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.Application
+import io.ktor.server.response.respond
+import io.ktor.server.response.respondText
+import io.ktor.server.routing.get
+import io.ktor.server.routing.get
+import io.ktor.server.response.respondText
+import io.ktor.server.routing.routing
+import io.ktor.server.util.getValue
+
+fun Application.module(products: ProductService) = routing { // [!this Routing]
+    get("/products/{id}") { // [!this RoutingContext]
+      val id: Long by call.pathParameters
+      val full: Boolean? by call.queryParameters
+      
+      val product = products.find(id, full ?: false)
+      
+      if (product == null) call.respond(HttpStatusCode.NotFound)
+      else call.respondText(product.name) // [!smartcast product]
+    }
+  }
+```

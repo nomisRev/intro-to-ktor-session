@@ -133,11 +133,66 @@ fun Route.productRoutes(products: ProductService) {
 
 # A plugin can transform the response
 
-> Deliberately limited: one known type, outgoing JSON only
+<DrawnAnnotation text="createRouteScopedPlugin(" label="A plugin that can be installed on a per-`Route` basis" :geometry="{ label: { x: 0.7891, y: 0.4351, width: 0.3771 }, connector: { type: 'quadratic', start: { x: 0.5763, y: 0.4202 }, control: { x: 0.6080, y: 0.4617 }, end: { x: 0.6743, y: 0.4505 } } }" />
 
-<DrawnAnnotation text="createApplicationPlugin(&quot;ProductJson&quot;)" label="A value, installed like any built-in plugin" :geometry="{ label: { x: 0.7628, y: 0.4119, width: 0.3771 } }" />
-<DrawnAnnotation text="onCallRespond" label="Runs for every `call.respond`, after the handler" :geometry="{ label: { x: 0.4644, y: 0.5546, width: 0.4507 } }" />
-<DrawnAnnotation text="transformBody" label="What the handler passed in, what goes on" :geometry="{ label: { x: 0.4628, y: 0.6162, width: 0.4007 } }" />
+```kotlin
+import io.ktor.http.ContentType
+import io.ktor.serialization.ContentConverter
+import io.ktor.server.application.createRouteScopedPlugin
+
+class ContentNegotiationConfig {
+  fun register(contentType: ContentType, converter: ContentConverter) {}
+}
+
+val ContentNegotiation = createRouteScopedPlugin(
+  "ContentNegotiation",
+  ::ContentNegotiationConfig
+) { // [!this RouteScopedPluginBuilder<ContentNegotiationConfig>]
+  
+}
+```
+
+---
+magic-move
+---
+
+# A plugin can transform the response
+
+<DrawnAnnotation text="json()" />
+<DrawnAnnotation text="contentType" label="`ContentType.Application.Json`"  :geometry="{ label: { x: 0.2684, y: 0.5225 } }"/>
+<DrawnAnnotation text="converter" label="`KotlinxSerializationConverter(DefaultJson)`"  :geometry="{ label: { x: 0.7347, y: 0.5242 }, connector: { type: 'quadratic', start: { x: 0.5790, y: 0.4643 }, control: { x: 0.5799, y: 0.4785 }, end: { x: 0.5825, y: 0.5004 } } }"/>
+<DrawnAnnotation
+  selector='[data-code-inlay="this: RouteScopedPluginBuilder<ContentNegotiationConfig>"]'
+  label="Knows `ContentType -> Converter` mapping"
+  on="1"
+/>
+
+```kotlin
+import io.ktor.http.ContentType
+import io.ktor.serialization.ContentConverter
+import io.ktor.server.application.createRouteScopedPlugin
+
+fun Routing.example() {
+  install(ContentNegotiation) { json() } // [!this ContentNegotiationConfig]  
+}
+
+class ContentNegotiationConfig {
+  fun register(contentType: ContentType, converter: ContentConverter) {}
+}
+
+val ContentNegotiation = createRouteScopedPlugin(
+  "ContentNegotiation",
+  ::ContentNegotiationConfig
+) { // [!this RouteScopedPluginBuilder<ContentNegotiationConfig>]
+
+}
+```
+
+---
+
+# A plugin can transform the response
+
+<DrawnAnnotation text="onCallRespond" label="Runs for every `call.respond`, after the handler" :geometry="{ label: { x: 0.5052, y: 0.4716, width: 0.4507 } }" />
 
 ```kotlin
 import io.ktor.http.ContentType
@@ -145,20 +200,64 @@ import io.ktor.http.content.TextContent
 import io.ktor.server.application.createRoutePlugin
 import kotlinx.serialization.json.Json
 
-class ContentNegotiationConfig {
-  fun register(contentType: ContentType, converter: ContentConverter)
+val ContentNegotiation = createRouteScopedPlugin(
+  "ContentNegotiation",
+  ::ContentNegotiationConfig
+) { // [!this RouteScopedPluginBuilder<ContentNegotiationConfig>]
+  onCallRespond { call -> // [!this OnCallRespondContext<ContentNegotiationConfig>]
+    
+  }
 }
+```
 
-val ContentNegotiation = createRoutePlugin("ContentNegotiation") {
-  onCallRespond { call -> // [!this OnCallRespondContext<Unit>]
-    if (isFastPath()) return@onCallRespond
-    transformBody { body ->
+---
+
+# A plugin can transform the response
+
+```kotlin
+import io.ktor.http.ContentType
+import io.ktor.http.content.TextContent
+import io.ktor.server.application.createRoutePlugin
+import kotlinx.serialization.json.Json
+
+val ContentNegotiation = createRouteScopedPlugin(
+  "ContentNegotiation",
+  ::ContentNegotiationConfig
+) { // [!this RouteScopedPluginBuilder<ContentNegotiationConfig>]
+  onCallRespond { call -> // [!this OnCallRespondContext<ContentNegotiationConfig>]
+    transformBody { body: Any ->
+      
+    }
+  }
+}
+```
+
+---
+
+# A plugin can transform the response
+
+<DrawnAnnotation text="findAcceptHeaders" label="Discover _acceptable_ response `ContentType`" on="0" :geometry="{ label: { x: 0.8051, y: 0.4547, width: 0.3695 }, connector: { type: 'quadratic', start: { x: 0.5840, y: 0.5064 }, control: { x: 0.6415, y: 0.5055 }, end: { x: 0.6973, y: 0.4546 } } }"/>
+<DrawnAnnotation text="pluginConfig.findConvertor(acceptHeader)" label="Find possible converter (by quality)" on="1" :geometry="{ label: { x: 0.7595, y: 0.6172 } }"/>
+<DrawnAnnotation text="converter.serialize" label="Serialize and return" on="2" :geometry="{ label: { x: 0.8305, y: 0.6835 }, connector: { type: 'quadratic', start: { x: 0.4865, y: 0.6435 }, control: { x: 0.6269, y: 0.6213 }, end: { x: 0.7293, y: 0.6780 } } }"/>
+
+```kotlin
+import io.ktor.http.ContentType
+import io.ktor.http.content.TextContent
+import io.ktor.server.application.createRoutePlugin
+import kotlinx.serialization.json.Json
+
+val ContentNegotiation = createRouteScopedPlugin(
+  "ContentNegotiation",
+  ::ContentNegotiationConfig
+) { // [!this RouteScopedPluginBuilder<ContentNegotiationConfig>]
+  onCallRespond { call -> // [!this OnCallRespondContext<ContentNegotiationConfig>]
+    transformBody { body: Any ->
       val acceptHeader = call.findAcceptHeaders()
       val convertor = pluginConfig.findConvertor(acceptHeader)
       
-      val result = registration.converter.serialize(
-        contentType = contentType ?: registration.contentType,
-        charset = acceptCharset ?: Charsets.UTF_8,
+      val result = converter.serialize(
+        contentType = acceptHeader.toContentType(),
+        charset = acceptCharSetHeader(),
         typeInfo = responseType,
         value = subject.takeIf { it != NullBody }
       )
@@ -167,12 +266,30 @@ val ContentNegotiation = createRoutePlugin("ContentNegotiation") {
 }
 ```
 
-<!--
-This is the mechanism, not a replacement for the built-in plugin: no
-serializer discovery, no request bodies, no negotiation. `onCallRespond`
-is one of the extension points Ktor's plugin machinery offers; the body
-arrives as whatever the handler passed to `respond`.
--->
+---
+
+# A plugin can transform the response
+
+```kotlin
+import io.ktor.http.ContentType
+import io.ktor.http.content.TextContent
+import io.ktor.server.application.createRoutePlugin
+import kotlinx.serialization.json.Json
+
+val ContentNegotiation = createRouteScopedPlugin(
+  "ContentNegotiation",
+  ::ContentNegotiationConfig
+) { // [!this RouteScopedPluginBuilder<ContentNegotiationConfig>]
+  convertResponseBody()
+  convertRequestBody()
+}
+```
+
+---
+
+# Plug-ins refine the _pipeline_
+
+<KtorPipeline style="position: absolute; top: 50%; left: 0; right: 0; margin: 0 auto; transform: translateY(-50%);" />
 
 ---
 

@@ -59,6 +59,7 @@ html.dark {
 .slidev-layout blockquote p { margin: 0; line-height: inherit; }
 
 .slidev-layout.cover > div, .slidev-layout.intro > div { max-width:none; }
+.section-slide h1 { max-width: none; }
 
 .fundamentals-cover h1 {
   max-width: 50rem; font-size: 5.2rem !important;

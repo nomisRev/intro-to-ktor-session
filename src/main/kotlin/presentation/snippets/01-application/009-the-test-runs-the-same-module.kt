@@ -4,6 +4,7 @@
 package presentation.snippets.s01application.slide9
 
 import presentation.support.*
+import io.ktor.client.statement.bodyAsText
 import io.ktor.client.request.get
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.testApplication
@@ -12,11 +13,12 @@ import kotlin.test.assertEquals
 
 class CatalogueTest {
   @Test
-  fun `a missing product is a 404`() = testApplication {
-    application { module(InMemoryProducts()) }
+  fun `the root returns a greeting`() = testApplication {
+    application { module() }
 
-    val response = client.get("/products/42")
+    val response = client.get("/")
 
-    assertEquals(HttpStatusCode.NotFound, response.status)
+    assertEquals(HttpStatusCode.OK, response.status)
+    assertEquals("Hello world!", response.bodyAsText())
   }
 }

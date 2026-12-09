@@ -11,11 +11,13 @@ import io.ktor.server.plugins.callid.CallId
 import io.ktor.server.plugins.callid.callIdMdc
 import io.ktor.server.plugins.callid.generate
 import io.ktor.server.plugins.calllogging.CallLogging
+import java.util.Random
+import kotlin.uuid.Uuid
 
 fun Application.module(products: ProductService) {
   install(CallId) {
     header(HttpHeaders.XRequestId)
-    generate(length = 12)
+    generate()
   }
   install(CallLogging) {
     callIdMdc("call-id")

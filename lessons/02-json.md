@@ -393,57 +393,308 @@ Add @Serializable with the Kotlin serialization compiler plugin enabled.
 
 ---
 
-# `receive` turns bytes into a DTO
-
-<DrawnAnnotation text="val name: String" label="Required" :geometry="{ label: { x: 0.3651, y: 0.2742, width: 0.0951 } }" />
-<DrawnAnnotation text="val description: String? = null" label="May be absent or `null`" :geometry="{ label: { x: 0.565, y: 0.3485, width: 0.2264 } }" />
-<DrawnAnnotation text="val stock: Int = 0" label="Absent means the default" :geometry="{ label: { x: 0.4321, y: 0.411, width: 0.2514 } }" />
-<DrawnAnnotation text="call.receive<NewProduct>()" label="`ContentNegotiation` again, on the way in" :geometry="{ label: { x: 0.7168, y: 0.605, width: 0.3958 } }" />
+# An unsupported request content type returns 415
 
 ```kotlin
-import io.ktor.http.HttpStatusCode
+import io.ktor.serialization.kotlinx.json.json
+import io.ktor.server.application.Application
+import io.ktor.server.application.install
+import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
-import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
+import io.ktor.server.routing.routing
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class NewProduct(
-  val name: String,
-  val description: String? = null,
-  val stock: Int = 0,
-)
+data class NewProduct(val name: String)
 
-fun Route.createProduct() {
-  post("/products") {
-    val new = call.receive<NewProduct>()
-    call.respond(HttpStatusCode.Created, new)
+fun Application.module() {
+  install(ContentNegotiation) { json() }
+  routing {
+    post("/products") {
+      call.respond(call.receive<NewProduct>())
+    }
   }
 }
 ```
-
----
-
-# Unsupported is an answer, not a stack trace
-
-<DrawnAnnotation text="406 Not Acceptable" label="`Accept: application/xml`" :geometry="{ label: { x: 0.8172, y: 0.2481, width: 0.2611 } }" />
-<DrawnAnnotation text="415 Unsupported Media Type" label="`Content-Type: text/plain`" :geometry="{ label: { x: 0.7888, y: 0.3491, width: 0.2715 } }" />
-<DrawnAnnotation text="400 Bad Request" label="`{&quot;stock&quot;:3}`: the required `name` is missing" :geometry="{ label: { x: 0.4804, y: 0.4726, width: 0.4118 } }" />
-
 ```console
-GET /products/1  ->  406 Not Acceptable
-POST /products  ->  415 Unsupported Media Type
-  Cannot transform this request's content to NewProduct
-POST /products  ->  400 Bad Request
-  Failed to convert request body to class NewProduct
+POST /products
+Content-Type: text/plain
+{"name":"Coffee"}
+-> 415 Unsupported Media Type
 ```
 
 <!--
-Run of `Demo9Kt`, class name shortened. Three requests the handler never
-sees: the plugin answers at the hook where the conversion fails. No
-`@ExceptionHandler` was written for any of them.
+The body looks like JSON, but the Content-Type selects the converter.
+Only application/json is registered. Conversion to NewProduct fails before respond.
 -->
+
+---
+
+# A missing required field returns 400
+
+```kotlin
+import io.ktor.serialization.kotlinx.json.json
+import io.ktor.server.application.Application
+import io.ktor.server.application.install
+import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.request.receive
+import io.ktor.server.response.respond
+import io.ktor.server.routing.post
+import io.ktor.server.routing.routing
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class NewProduct(val name: String)
+
+fun Application.module() {
+  install(ContentNegotiation) { json() }
+  routing {
+    post("/products") {
+      call.respond(call.receive<NewProduct>())
+    }
+  }
+}
+```
+```console
+POST /products
+Content-Type: application/json
+{}
+-> 400 Bad Request
+```
+
+<!--
+The JSON converter is selected, but NewProduct requires name.
+The failure occurs inside receive; the next line in the handler is not reached.
+-->
+
+---
+
+# A required name
+
+```kotlin
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
+
+@Serializable
+data class NewProduct(val name: String)
+
+Json.decodeFromString<NewProduct>("""{}""")
+// MissingFieldException
+
+Json.decodeFromString<NewProduct>("""{"name":null}""")
+// SerializationException
+
+Json.decodeFromString<NewProduct>("""{"name":"Tea"}""")
+// NewProduct(name=Tea)
+```
+
+The field must be present, and its value cannot be `null`.
+
+<!--
+Each conversion is independent; run throwing calls separately. Keep the same
+three inputs in the same order while changing only the declaration of name.
+Uses explicitNulls = true and coerceInputValues = false. Ktor maps decoding
+failures to 400 Bad Request.
+Source: https://github.com/Kotlin/kotlinx.serialization/blob/master/docs/basic-serialization.md
+-->
+
+---
+
+# A nullable name
+
+```kotlin
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
+
+@Serializable
+data class NewProduct(val name: String?)
+
+Json.decodeFromString<NewProduct>("""{}""")
+// MissingFieldException
+
+Json.decodeFromString<NewProduct>("""{"name":null}""")
+// NewProduct(name=null)
+
+Json.decodeFromString<NewProduct>("""{"name":"Tea"}""")
+// NewProduct(name=Tea)
+```
+
+`String?` accepts `null`, but the field must still be present.
+
+<!--
+Each conversion is independent; run throwing calls separately. Keep the same
+three inputs in the same order while changing only the declaration of name.
+Uses explicitNulls = true and coerceInputValues = false. Ktor maps decoding
+failures to 400 Bad Request.
+Source: https://github.com/Kotlin/kotlinx.serialization/blob/master/docs/basic-serialization.md
+-->
+
+---
+
+# A default for an absent name
+
+```kotlin
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
+
+@Serializable
+data class NewProduct(val name: String? = "Coffee")
+
+Json.decodeFromString<NewProduct>("""{}""")
+// NewProduct(name=Coffee)
+
+Json.decodeFromString<NewProduct>("""{"name":null}""")
+// NewProduct(name=null)
+
+Json.decodeFromString<NewProduct>("""{"name":"Tea"}""")
+// NewProduct(name=Tea)
+```
+
+An absent field uses the default. Explicit `null` remains `null`.
+
+<!--
+Each conversion is independent; run throwing calls separately. Keep the same
+three inputs in the same order while changing only the declaration of name.
+Uses explicitNulls = true and coerceInputValues = false. Ktor maps decoding
+failures to 400 Bad Request.
+Source: https://github.com/Kotlin/kotlinx.serialization/blob/master/docs/basic-serialization.md
+-->
+
+---
+
+# A non-nullable name with a default
+
+```kotlin
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
+
+@Serializable
+data class NewProduct(val name: String = "Coffee")
+
+Json.decodeFromString<NewProduct>("""{}""")
+// NewProduct(name=Coffee)
+
+Json.decodeFromString<NewProduct>("""{"name":null}""")
+// SerializationException
+
+Json.decodeFromString<NewProduct>("""{"name":"Tea"}""")
+// NewProduct(name=Tea)
+```
+
+Removing `?` rejects explicit `null`. The default still permits absence.
+
+<!--
+Each conversion is independent; run throwing calls separately. Keep the same
+three inputs in the same order while changing only the declaration of name.
+Uses explicitNulls = true and coerceInputValues = false. Ktor maps decoding
+failures to 400 Bad Request.
+Source: https://github.com/Kotlin/kotlinx.serialization/blob/master/docs/basic-serialization.md
+-->
+
+---
+
+# A required field with a Kotlin default
+
+```kotlin
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.Required
+
+@Serializable
+data class NewProduct(@Required val name: String = "Coffee")
+
+Json.decodeFromString<NewProduct>("""{}""")
+// MissingFieldException
+
+Json.decodeFromString<NewProduct>("""{"name":null}""")
+// SerializationException
+
+Json.decodeFromString<NewProduct>("""{"name":"Tea"}""")
+// NewProduct(name=Tea)
+```
+
+Kotlin allows `NewProduct()`. JSON callers must supply `name`.
+
+<!--
+Each conversion is independent; run throwing calls separately. Keep the same
+three inputs in the same order while changing only the declaration of name.
+Uses explicitNulls = true and coerceInputValues = false. Ktor maps decoding
+failures to 400 Bad Request.
+Source: https://github.com/Kotlin/kotlinx.serialization/blob/master/docs/basic-serialization.md
+-->
+
+---
+
+# `@JsonIgnoreUnknownKeys` ignores extra fields
+
+```kotlin
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.Required
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonIgnoreUnknownKeys
+
+@OptIn(ExperimentalSerializationApi::class)
+//Example
+@Serializable
+@JsonIgnoreUnknownKeys
+data class NewProduct(@Required val name: String = "Coffee")
+
+Json.decodeFromString<NewProduct>("""{}""")
+// MissingFieldException
+Json.decodeFromString<NewProduct>("""{"name":null}""")
+// SerializationException
+Json.decodeFromString<NewProduct>("""{"name":"Tea"}""")
+// NewProduct(name=Tea)
+Json.decodeFromString<NewProduct>("""{"name":"Tea","extra":42}""")
+// NewProduct(name=Tea) — without the annotation: SerializationException
+```
+
+Extra fields are ignored for this class. Required fields and nullability still apply.
+
+<!--
+Continue the same schema and conversions; only the class annotation is new.
+Run throwing conversions independently. The annotation applies to this class,
+not automatically to nested types. The global ignoreUnknownKeys option instead
+applies to all classes decoded by that Json instance. Keep the global default false.
+Source: https://kotlinlang.org/api/kotlinx.serialization/kotlinx-serialization-json/kotlinx.serialization.json/-json-ignore-unknown-keys/
+-->
+
+---
+
+# Ktor's JSON defaults
+
+<DrawnAnnotation text="encodeDefaults" on="0" label="Always puts default values into json value"  :geometry="{ label: { x: 0.6894, y: 0.3071 }, connector: { type: 'quadratic', start: { x: 0.2819, y: 0.3626 }, control: { x: 0.3825, y: 0.3747 }, end: { x: 0.4820, y: 0.3282 } } }"/>
+<DrawnAnnotation text="explicitNulls" on="1" label="Explicitly send `null` in the json,\nif `false` nulls are omitted"  :geometry="{ label: { x: 0.6571, y: 0.3680, width: 0.5177 }, connector: { type: 'quadratic', start: { x: 0.2728, y: 0.4073 }, control: { x: 0.3347, y: 0.4102 }, end: { x: 0.5114, y: 0.3746 } } }"/>
+<DrawnAnnotation text="ignoreUnknownKeys" on="2" label="Allows unknown keys to be ignored instead of failing serialization" />
+<DrawnAnnotation text="isLenient" on="3" label="Allows unquoted keys and string values"  :geometry="{ label: { x: 0.3469, y: 0.7503 } }"/>
+
+```kotlin
+import io.ktor.serialization.kotlinx.json.json
+import io.ktor.server.application.Application
+import io.ktor.server.application.install
+import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import kotlinx.serialization.json.Json
+
+fun Application.configureJson() {
+  install(ContentNegotiation) {
+    json(Json {
+      encodeDefaults = true
+      explicitNulls = true
+      ignoreUnknownKeys = false
+      isLenient = false
+    })
+  }
+}
+```
 
 ---
 

@@ -70,9 +70,12 @@ src: ./lessons/02-json.md
 ---
 src: ./lessons/03-plugins.md
 ---
----
-src: ./lessons/04-custom-plugin.md
----
+
+[//]: # (---)
+
+[//]: # (src: ./lessons/04-custom-plugin.md)
+
+[//]: # (---)
 ---
 src: ./lessons/05-exposed.md
 ---

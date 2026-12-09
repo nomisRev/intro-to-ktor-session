@@ -18,50 +18,12 @@ kodee: wave
 
 <HookPipeline />
 
-<!--
-The conceptual trace first: a request comes in, a handler runs, a response
-goes out. The actual extension points sit on that line. A plugin does not
-have a position of its own; it registers behaviour at one or more of
-these hooks. The rest of this part places real plugins on this picture,
-and then prints it.
--->
-
----
-
-# The plugin body runs once, its handlers per call
-
-<DrawnAnnotation text="println(&quot;installed&quot;)" label="Installation: once, when the module runs" color="var(--fundamentals-blue)" :geometry="{ label: { x: 0.5117, y: 0.4749, width: 0.3868 } }" />
-<DrawnAnnotation text="onCall" label="Execution: every request, long after `install` returned" :geometry="{ label: { x: 0.3321, y: 0.6034, width: 0.516 } }" />
-
-```kotlin
-import io.ktor.server.application.createApplicationPlugin
-import io.ktor.server.request.uri
-
-val Installed = createApplicationPlugin("Installed") { // [!this PluginBuilder<Unit>]
-  println("installed")
-  onCall { call -> println("onCall ${call.request.uri}") }
-}
-```
-```console
-installed
-onCall /products/1
-onCall /public/info
-```
-
-<!--
-Three moments: the plugin is declared as a value, installed when the
-module runs, and executed per request. Configuration registers behaviour;
-handlers execute later. Anything computed in the body is shared by every
-call, which matters again when the custom plugin keeps state.
--->
-
 ---
 
 # Decoded input can still be invalid
 
-<DrawnAnnotation text="install(RequestValidation)" label="Runs after `ContentNegotiation` built the object" :geometry="{ label: { x: 0.6701, y: 0.4043, width: 0.459 } }" />
-<DrawnAnnotation text="validate<NewProduct>" label="One rule per body type, for every route that receives it" :geometry="{ label: { x: 0.5983, y: 0.4684, width: 0.5167 } }" />
-<DrawnAnnotation text="ValidationResult.Invalid(&quot;name is blank&quot;)" />
+<DrawnAnnotation text="install(RequestValidation)" on="0" label="Runs after `ContentNegotiation` built the object" :geometry="{ label: { x: 0.6959, y: 0.2945, width: 0.4590 }, connector: { type: 'quadratic', start: { x: 0.3715, y: 0.2693 }, control: { x: 0.4428, y: 0.2773 }, end: { x: 0.4672, y: 0.2960 } } }" />
+<DrawnAnnotation text="validate<NewProduct>" on="1" label="One rule per body type, for every route that receives it" :geometry="{ label: { x: 0.3279, y: 0.4394, width: 0.5167 }, connector: { type: 'quadratic', start: { x: 0.1502, y: 0.3245 }, control: { x: 0.1528, y: 0.3698 }, end: { x: 0.1943, y: 0.4411 } } }" />
 
 ```kotlin
 import io.ktor.server.application.Application
@@ -135,9 +97,7 @@ response is a JSON array through the same `ContentNegotiation`.
 
 # Serializing and encoding are two stages
 
-<DrawnAnnotation text="install(ContentNegotiation) { json() }" label="A `Product` becomes JSON text" :geometry="{ label: { x: 0.7291, y: 0.2533, width: 0.3 } }" />
-<DrawnAnnotation text="install(Compression)" label="JSON text becomes gzip bytes, at a later hook" color="var(--fundamentals-blue)" :geometry="{ label: { x: 0.5926, y: 0.3559, width: 0.4382 } }" />
-<DrawnAnnotation text="minimumSize(1)" label="For the demo: bodies under 200 bytes are left alone by default" :geometry="{ label: { x: 0.6455, y: 0.4171, width: 0.5903 } }" />
+<DrawnAnnotation text="minimumSize(200)" label="Default: skip compression for bodies smaller than 200 bytes" :geometry="{ label: { x: 0.5665, y: 0.4550, width: 0.5903 }, connector: { type: 'quadratic', start: { x: 0.3200, y: 0.3702 }, control: { x: 0.3221, y: 0.3980 }, end: { x: 0.3200, y: 0.4341 } } }" />
 
 ```kotlin
 import io.ktor.serialization.kotlinx.json.json
@@ -151,12 +111,13 @@ import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 fun Application.module(products: ProductService) {
   install(ContentNegotiation) { json() }
   install(Compression) { // [!this CompressionConfig]
-    gzip { minimumSize(1) }
+    gzip { minimumSize(200) }
   }
   routes(products)
 }
 ```
 ```console
+# Client accepts gzip; response body is at least 200 bytes
 POST /products  ->  201 Created
   Content-Type: application/json
   Content-Encoding: gzip
@@ -174,8 +135,32 @@ in a few slides.
 
 # A header on every response, no route changed
 
-<DrawnAnnotation text="install(DefaultHeaders)" label="`Date` and `Server` come with the plugin" :geometry="{ label: { x: 0.5408, y: 0.362, width: 0.3778 } }" />
-<DrawnAnnotation text="header(&quot;X-Content-Type-Options&quot;, &quot;nosniff&quot;)" label="Yours: appended at `onCallRespond`" :geometry="{ label: { x: 0.7681, y: 0.302, width: 0.3403 } }" />
+<DrawnAnnotation text="install(DefaultHeaders)" label="`Date` and `Server` headers come with the plugin"  :geometry="{ label: { x: 0.4593, y: 0.4299 }, connector: { type: 'quadratic', start: { x: 0.2653, y: 0.2757 }, control: { x: 0.2800, y: 0.3404 }, end: { x: 0.2980, y: 0.4092 } } }"/>
+
+```kotlin
+import io.ktor.server.application.Application
+import io.ktor.server.application.install
+import io.ktor.server.plugins.defaultheaders.DefaultHeaders
+
+fun Application.module(products: ProductService) {
+  install(DefaultHeaders)
+  routes(products)
+}
+```
+
+<!--
+Cross-cutting behaviour that leaves route code untouched: inspect the
+actual response headers in the `.http` run. Spring Security would add
+this particular header for you; here it is one visible line.
+-->
+
+---
+magic-move
+---
+
+# A header on every response, no route changed
+
+<DrawnAnnotation text="header(&quot;X-Content-Type-Options&quot;, &quot;nosniff&quot;)" label="Yours: appended in `onCallRespond`"  :geometry="{ label: { x: 0.6613, y: 0.4282 } }"/>
 
 ```kotlin
 import io.ktor.server.application.Application
@@ -200,9 +185,9 @@ this particular header for you; here it is one visible line.
 
 # `CORS` answers the preflight itself
 
-<DrawnAnnotation text="route(&quot;/public&quot;)" label="Installed on a subtree: only requests below it" :geometry="{ label: { x: 0.6706, y: 0.2546, width: 0.4278 } }" />
 <DrawnAnnotation text="allowHost(&quot;shop.example&quot;, schemes = listOf(&quot;https&quot;))" />
-<DrawnAnnotation text="get(&quot;/info&quot;)" label="No `OPTIONS` handler anywhere: the plugin responds" :geometry="{ label: { x: 0.3378, y: 0.7092, width: 0.4882 } }" />
+<DrawnAnnotation text="allowMethod(HttpMethod.Put)" label="Adds PUT in addition to default GET, HEAD & POST" :geometry="{ label: { x: 0.6438, y: 0.3983 }, connector: { type: 'quadratic', start: { x: 0.2592, y: 0.3702 }, control: { x: 0.3113, y: 0.4095 }, end: { x: 0.3962, y: 0.3983 } } }"/>
+<DrawnAnnotation text="OPTIONS /public/info" label="No `OPTIONS` handler anywhere: the plugin responds" :geometry="{ label: { x: 0.7379, y: 0.5638, width: 0.4882 }, connector: { type: 'quadratic', start: { x: 0.2835, y: 0.5896 }, control: { x: 0.5132, y: 0.6101 }, end: { x: 0.6236, y: 0.5664 } } }" />
 
 ```kotlin
 import io.ktor.http.HttpMethod
@@ -213,55 +198,30 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.route
 
-fun Route.catalogue() {
-  route("/public") {
-    install(CORS) { // [!this CORSConfig]
-      allowHost("shop.example", schemes = listOf("https"))
-      allowMethod(HttpMethod.Put)
-    }
-    get("/info") { call.respondText("public") }
+fun Route.catalogue() = routing { [!this Routing]
+  install(CORS) { // [!this CORSConfig]
+    allowHost("shop.example", schemes = listOf("https"))
+    allowMethod(HttpMethod.Put)
   }
-  get("/products") { call.respondText("products") }
+  get("/info") { call.respondText("public") }
 }
 ```
-
-<!--
-A plugin can answer without a handler. Import
-`io.ktor.server.plugins.cors.routing.CORS`: the older application-level
-declaration is deprecated as an error. If your teams do not own CORS,
-skip to the next slide but one.
--->
-
----
-
-# CORS is a browser policy, not authentication
-
-<DrawnAnnotation text="200 OK" :line="1" label="Preflight from `https://shop.example`, inside the subtree" :geometry="{ label: { x: 0.6792, y: 0.3973, width: 0.5444 } }" />
-<DrawnAnnotation text="405 Method Not Allowed" label="The same preflight outside it: no plugin, no handler" :geometry="{ label: { x: 0.5484, y: 0.5109, width: 0.4826 } }" />
-<DrawnAnnotation text="200 OK" :line="5" label="No `Origin` header at all: `curl`, another service" color="red" :geometry="{ label: { x: 0.5197, y: 0.5747, width: 0.4493 } }" />
 
 ```console
 OPTIONS /public/info  ->  200 OK
   Access-Control-Allow-Origin: https://shop.example
   Access-Control-Allow-Methods: GET, HEAD, POST, PUT
-OPTIONS /products  ->  405 Method Not Allowed
 GET /public/info  ->  200 OK
   public
 ```
-
-<!--
-Run of `Demo3Kt`. The last request succeeds, and that is the point: CORS
-tells a browser which origins may read a response. Anything that is not
-a browser never asks. Protection is part 6.
--->
 
 ---
 
 # `CallId` and `CallLogging` share per-call state
 
-<DrawnAnnotation text="header(HttpHeaders.XRequestId)" label="Reuse the caller's id, and echo it back" :geometry="{ label: { x: 0.6323, y: 0.3015, width: 0.3604 } }" />
-<DrawnAnnotation text="generate(length = 12)" label="Otherwise mint one" :geometry="{ label: { x: 0.4488, y: 0.3628, width: 0.1938 } }" />
-<DrawnAnnotation text="callIdMdc(&quot;call-id&quot;)" label="One request, one id, on every log line" :geometry="{ label: { x: 0.517, y: 0.4909, width: 0.3542 } }" />
+<DrawnAnnotation on="0" text="header(HttpHeaders.XRequestId)" label="Reuse the caller's id, and echo it back" :geometry="{ label: { x: 0.6961, y: 0.3022, width: 0.4641 }, connector: { type: 'quadratic', start: { x: 0.4373, y: 0.3144 }, control: { x: 0.4737, y: 0.3207 }, end: { x: 0.5095, y: 0.3046 } } }" />
+<DrawnAnnotation on="0" text="generate(length = 64)" label="Otherwise generate a new one one" :geometry="{ label: { x: 0.5742, y: 0.3765, width: 0.4052 }, connector: { type: 'quadratic', start: { x: 0.3372, y: 0.3569 }, control: { x: 0.3637, y: 0.3834 }, end: { x: 0.4017, y: 0.3786 } } }" />
+<DrawnAnnotation text="mdc(&quot;call-id&quot;) { it.callId }" label="Lift `CallId` into `MDC" :geometry="{ label: { x: 0.5517, y: 0.5351, width: 0.3542 }, connector: { type: 'quadratic', start: { x: 0.3821, y: 0.5196 }, control: { x: 0.4085, y: 0.5447 }, end: { x: 0.4383, y: 0.5364 } } }" />
 
 ```kotlin
 import io.ktor.http.HttpHeaders
@@ -275,10 +235,10 @@ import io.ktor.server.plugins.calllogging.CallLogging
 fun Application.module(products: ProductService) {
   install(CallId) { // [!this CallIdConfig]
     header(HttpHeaders.XRequestId)
-    generate(length = 12)
+    generate(length = 64)
   }
   install(CallLogging) { // [!this CallLoggingConfig]
-    callIdMdc("call-id")
+    mdc("call-id") { it.callId }
   }
   routes(products)
 }
@@ -299,9 +259,8 @@ call's attributes, where the logging plugin finds it. `%X{call-id}` in
 
 # A ten-line plugin prints every hook
 
-<DrawnAnnotation text="onCallReceive" label="The three handlers" :geometry="{ label: { x: 0.5106, y: 0.3265, width: 0.1847 } }" />
-<DrawnAnnotation text="on(ResponseBodyReadyForSend)" label="`on(Hook)`: an equal part of the model" color="var(--fundamentals-blue)" :geometry="{ label: { x: 0.8493, y: 0.5304, width: 0.1688 } }" />
-<DrawnAnnotation text="body::class.simpleName" :line="5" label="What the body is, at this stage" :geometry="{ label: { x: 0.8031, y: 0.3282, width: 0.2965 } }" />
+<DrawnAnnotation on="0" text="body::class.simpleName" :line="5" label="What the body is, at this stage" :geometry="{ label: { x: 0.8031, y: 0.3282, width: 0.2965 } }" />
+<DrawnAnnotation on="1" text="on(ResponseBodyReadyForSend)" label="`on(Hook)`\ncustom plugins hooks" :geometry="{ label: { x: 0.8452, y: 0.5296, width: 0.2481 }, connector: { type: 'quadratic', start: { x: 0.3937, y: 0.5038 }, control: { x: 0.7871, y: 0.4954 }, end: { x: 0.7935, y: 0.5232 } } }" />
 
 ```kotlin
 import io.ktor.server.application.createApplicationPlugin
@@ -336,7 +295,7 @@ installed twice.
 # Install it twice, around the others
 
 <DrawnAnnotation text="install(trace(&quot;first&quot;))" />
-<DrawnAnnotation text="install(trace(&quot;last&quot;))" label="Same plugin, two positions: one request shows what order means" :geometry="{ label: { x: 0.6417, y: 0.5461, width: 0.6194 } }" />
+<DrawnAnnotation text="install(trace(&quot;last&quot;))" label="Same plugin, two positions: one request shows what order means" :geometry="{ label: { x: 0.6417, y: 0.5461, width: 0.6194 }, connector: { type: 'quadratic', start: { x: 0.3261, y: 0.5023 }, control: { x: 0.3289, y: 0.5335 }, end: { x: 0.4761, y: 0.5569 } } }" />
 
 ```kotlin
 import io.ktor.serialization.kotlinx.json.json
@@ -372,9 +331,12 @@ blank name, one with malformed JSON.
 
 # Installation order decides within one hook
 
-<DrawnAnnotation text="SourceByteReadChannel" label="`first` sees request bytes" :geometry="{ label: { x: 0.7919, y: 0.347, width: 0.2535 } }" />
-<DrawnAnnotation text="NewProduct" :line="5" label="`last` sees the DTO: `ContentNegotiation` ran in between" :geometry="{ label: { x: 0.7176, y: 0.425, width: 0.3528 } }" />
-<DrawnAnnotation text="TextContent" label="A `Product` going in, JSON text coming out" :geometry="{ label: { x: 0.6084, y: 0.7967, width: 0.4035 } }" />
+<DrawnAnnotation text="SourceByteReadChannel" on="0" label="`first` sees request bytes" :geometry="{ label: { x: 0.7919, y: 0.3470, width: 0.2535 }, connector: { type: 'quadratic', start: { x: 0.6504, y: 0.3567 }, control: { x: 0.6558, y: 0.3361 }, end: { x: 0.6678, y: 0.3445 } } }" />
+<DrawnAnnotation text="NewProduct" on="0" :line="5" label="`last` sees the DTO: `ContentNegotiation` ran in between" :geometry="{ label: { x: 0.7176, y: 0.4250, width: 0.3528 }, connector: { type: 'quadratic', start: { x: 0.5268, y: 0.4099 }, control: { x: 0.5395, y: 0.4337 }, end: { x: 0.6212, y: 0.4139 } } }" />
+<DrawnAnnotation text="Product" :occurrence="2" on="1" label="A `Product` going in" :geometry="{ label: { x: 0.7506, y: 0.4421, width: 0.4035 }, connector: { type: 'quadratic', start: { x: 0.4937, y: 0.5014 }, control: { x: 0.5777, y: 0.5053 }, end: { x: 0.6595, y: 0.4630 } } }" />
+<DrawnAnnotation text="TextContent" on="1" label="JSON text coming out" :geometry="{ label: { x: 0.7582, y: 0.5302, width: 0.4035 }, connector: { type: 'quadratic', start: { x: 0.5361, y: 0.5506 }, control: { x: 0.5845, y: 0.5521 }, end: { x: 0.6443, y: 0.5280 } } }" />
+<DrawnAnnotation on="2" text="CompressedReadChannelResponse" :line="9" label="Installed before `Compression`, and it still sees the compressed body"  :geometry="{ label: { x: 0.8205, y: 0.4860, width: 0.2854 }, connector: { type: 'quadratic', start: { x: 0.7424, y: 0.5961 }, control: { x: 0.7622, y: 0.5963 }, end: { x: 0.7830, y: 0.5526 } } }" />
+<DrawnAnnotation on="2" text="CompressedReadChannelResponse" :line="10" />
 
 ```console
 first  onCall
@@ -396,31 +358,7 @@ Run of `Demo4Kt`, valid JSON. Within a hook the plugins run in the order
 they were installed, so the two instances bracket `ContentNegotiation`:
 bytes before, object after; object before, text after. Note the receive
 hooks run when the handler calls `receive`, not before the handler.
--->
 
----
-
-# The hook decides across hooks
-
-<DrawnAnnotation text="CompressedReadChannelResponse" :line="9" label="Installed before `Compression`, and it still sees the compressed body" color="var(--fundamentals-blue)" :geometry="{ label: { x: 0.8087, y: 0.4757, width: 0.2854 } }" />
-<DrawnAnnotation text="CompressedReadChannelResponse" :line="10" color="var(--fundamentals-blue)" />
-
-```console
-first  onCall
-last   onCall
-handler: receive
-first  onCallReceive            SourceByteReadChannel
-last   onCallReceive            NewProduct
-handler: respond
-first  onCallRespond            Product
-last   onCallRespond            TextContent
-first  ResponseBodyReadyForSend CompressedReadChannelResponse
-last   ResponseBodyReadyForSend CompressedReadChannelResponse
-last   ResponseSent             201 Created
-first  ResponseSent             201 Created
-```
-
-<!--
 The same output. `ResponseBodyReadyForSend` comes after the
 content-encoding phase, whoever was installed first. Installation order
 alone is not a sufficient model: find the hook a plugin registers, then
@@ -462,7 +400,7 @@ respond hooks as any other. A failure `StatusPages` handles reaches
 
 <DrawnAnnotation text="BadRequestException" :line="5" label="Malformed JSON: nothing registered for this type" color="red" :geometry="{ label: { x: 0.7968, y: 0.4247, width: 0.3076 } }" />
 <DrawnAnnotation text="BadRequestException" :line="6" color="red" />
-<DrawnAnnotation text="400 Bad Request" :line="11" label="Ktor's default answer, plain text" :geometry="{ label: { x: 0.7522, y: 0.68, width: 0.3069 } }" />
+<DrawnAnnotation text="400 Bad Request" :line="11" label="Ktor's default answer, plain text" :geometry="{ label: { x: 0.7770, y: 0.6806, width: 0.3069 }, connector: { type: 'quadratic', start: { x: 0.5844, y: 0.6901 }, control: { x: 0.6011, y: 0.6901 }, end: { x: 0.6150, y: 0.6798 } } }" />
 
 ```console
 first  onCall
@@ -503,24 +441,3 @@ validation failure, register `exception<BadRequestException>` in
 <style>
 .slidev-layout table { font-size: 1.35rem; }
 </style>
-
-<!--
-Read from the sources of Ktor 3.6. Two plugins install on the application
-only, `StatusPages` and `CallLogging`; the rest also take a route. If
-pacing allows, open `DefaultHeaders.kt`: a configuration class and one
-`onCallRespond`, twenty lines.
--->
-
----
-
-# Locate a plugin by its hook
-
-- `install(Plugin) { }` → configuration, once
-- `onCall`, `onCallReceive`, `onCallRespond`, `on(Hook)` → execution, per call
-- `transformBody` → changes a body; `ResponseSent` → only observes
-- `route { install(…) }` → the same hooks, for one subtree
-- Shared configuration, per-call state in `call.attributes`
-
-> **Installation order is not the model.**
->
-> The hook is; order only matters within it.

@@ -13,54 +13,207 @@ kodee: wave
 ## Query, transaction, constraint
 
 ---
-zoom: 0.88
----
 
-# The table is a Kotlin object
-
-> Exposed 1.5.0, SQL DSL, JDBC driver
-
-<DrawnAnnotation text="uniqueIndex()" label="The constraint lives in the database" :geometry="{ label: { x: 0.7489, y: 0.3774, width: 0.3014 } }" />
-<DrawnAnnotation text="UNIQUE (&quot;name&quot;)" />
-<DrawnAnnotation text="integer(&quot;version&quot;).default(1)" label="The `version` every `Product` has carried so far" :geometry="{ label: { x: 0.7569, y: 0.4804, width: 0.3889 } }" />
+# A table is a Kotlin object
 
 ```kotlin
 import org.jetbrains.exposed.v1.core.Table
 
 object Products : Table("products") {
   val id = long("id").autoIncrement()
-  val name = varchar("name", 100).uniqueIndex()
-  val version = integer("version").default(1)
   override val primaryKey = PrimaryKey(id)
+  
+  val name = varchar("name", 100)
 }
 ```
 
 ```sql
 CREATE TABLE IF NOT EXISTS products (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
-  "name" VARCHAR(100) NOT NULL,
-  version INT DEFAULT 1 NOT NULL
+  name VARCHAR(100) NOT NULL
 );
-ALTER TABLE products ADD CONSTRAINT products_name_unique UNIQUE ("name");
 ```
 
 <!--
-The question for this part: where are the query, the transaction, and the
-database constraints expressed? The table definition describes the
-schema; it does not own it. In production a migration tool applies the
-DDL, and `SchemaUtils` is for tests and for generating statements. The
-DAO API sits on top of the same tables; this session stays with the DSL.
-The SQL is what Exposed printed for H2.
+One object describes the table. No entity lifecycle or attached object.
+Start with the two columns we need to identify and name a product.
+-->
+
+---
+magic-move
+---
+
+# LongIdTable supplies the id and primary key
+
+```kotlin
+import org.jetbrains.exposed.v1.core.Column
+import org.jetbrains.exposed.v1.core.Table
+
+object Products : LongIdTable("products") {
+  val name = varchar("name", 100)
+}
+```
+
+```sql
+CREATE TABLE IF NOT EXISTS products (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(100) NOT NULL
+);
+```
+
+<!--
+The explicit types are normally inferred. Read a Column<Long> from a row
+and get a Long; a nullable column would give a nullable Kotlin type.
+-->
+
+---
+magic-move
+---
+
+# Columns carry Kotlin types
+
+```kotlin
+import org.jetbrains.exposed.v1.core.dao.id.LongIdTable
+
+object Products : LongIdTable("products") {
+  val name: Column<String> = varchar("name", 100)
+}
+```
+
+```sql
+CREATE TABLE IF NOT EXISTS products (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(100) NOT NULL
+);
+```
+
+<!--
+Same database shape, less Kotlin boilerplate. LongIdTable supplies the
+auto-incrementing id and primary key. It works with the SQL DSL too;
+using it does not require adopting DAO entities.
+-->
+
+---
+magic-move
+---
+
+# Constraints belong to the database
+
+```kotlin
+import org.jetbrains.exposed.v1.core.dao.id.LongIdTable
+
+object Products : LongIdTable("products") {
+  val name: Column<String> = varchar("name", 100).uniqueIndex()
+  val version: Column<Int> = integer("version").default(1)
+}
+```
+
+```sql
+CREATE TABLE IF NOT EXISTS products (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(100) NOT NULL,
+  version INT DEFAULT 1 NOT NULL
+);
+ALTER TABLE products ADD CONSTRAINT products_name_unique UNIQUE (name);
+```
+
+<!--
+SQL shown here uses H2, as in the runnable demos.
+The version has been on Product since part 1. The schema describes its
+default and the name constraint; production migrations deploy them.
 -->
 
 ---
 
-# A query is a call inside a transaction
+# Select a product
 
-<DrawnAnnotation text="transaction(db)" label="The boundary: commit at the closing brace, rollback on an exception" :geometry="{ label: { x: 0.6288, y: 0.3996, width: 0.6451 } }" />
-<DrawnAnnotation text="where { Products.id eq id }" />
-<DrawnAnnotation text="WHERE products.id = ?" />
-<DrawnAnnotation text="row[Products.version]" label="A `Column<Int>` reads as an `Int`: nullable columns read as nullable types" :geometry="{ label: { x: 0.6104, y: 0.7447, width: 0.6819 } }" />
+```kotlin jdbc
+import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.jdbc.selectAll
+
+fun query(id: Long): Query =
+  Products.selectAll()
+    .where { Products.id eq id }
+```
+
+```sql
+SELECT id, name, version
+FROM products
+WHERE products.id = ?
+```
+
+<!--
+This constructs a query. It does not read rows yet. Next we consume it;
+then we make the required transaction boundary explicit.
+-->
+
+---
+magic-move
+---
+
+# Select a product
+
+```kotlin jdbc
+import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.jdbc.selectAll
+
+fun query(id: Long): Query =
+  Products.selectAll()
+    .where { Products.id eq id }
+    .andWhere { Products.name like "%$id%" }
+```
+
+```sql
+SELECT id, name, version
+FROM products
+WHERE products.id = ?
+  AND products.name LIKE ?
+```
+
+<!--
+This constructs a query. It does not read rows yet. Next we consume it;
+then we make the required transaction boundary explicit.
+-->
+
+---
+magic-move
+---
+
+# Read a row as a Product
+
+<DrawnAnnotation text="singleOrNull" label="_terminal operator_, executes the `Query` and operate on resulting `Iterable<ResultRow>`"  :geometry="{ label: { x: 0.7167, y: 0.2965, width: 0.7280 }, connector: { type: 'quadratic', start: { x: 0.2467, y: 0.3629 }, control: { x: 0.3736, y: 0.3784 }, end: { x: 0.5056, y: 0.3015 } } }"/>
+
+```kotlin jdbc
+import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.jdbc.selectAll
+
+fun findProduct(id: Long): Product? =
+  Products.selectAll()
+    .where { Products.id eq id }
+    .singleOrNull()
+    ?.let { row ->
+      Product(row[Products.id].value, row[Products.name], row[Products.version])
+    }
+```
+
+```sql
+SELECT id, name, version
+FROM products
+WHERE products.id = ?
+```
+
+<!--
+The query executes when map iterates. This function needs an active
+transaction when called; its signature does not tell us that yet.
+-->
+
+---
+magic-move
+---
+
+# Execute inside a transaction
+
+<DrawnAnnotation text="transaction" label="Owns the boundary, commit on success, rollback on failure" :geometry="{ label: { x: 0.6772, y: 0.3461, width: 0.5613 }, connector: { type: 'quadratic', start: { x: 0.2051, y: 0.2665 }, control: { x: 0.4401, y: 0.2701 }, end: { x: 0.5297, y: 0.3311 } } }"/>
 
 ```kotlin jdbc
 import org.jetbrains.exposed.v1.core.eq
@@ -68,35 +221,105 @@ import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 
-fun find(db: Database, id: Long): Product? = transaction(db) {
-  Products.selectAll().where { Products.id eq id }
-    .map { row ->
-      Product(row[Products.id], row[Products.name], row[Products.version])
-    }
-    .singleOrNull()
-}
+fun findProduct(db: Database, id: Long): Product? =
+  transaction(db) { // [!this Transaction]
+    Products.selectAll()
+      .where { Products.id eq id }
+      .singleOrNull()
+      ?.let { row ->
+        Product(row[Products.id].value, row[Products.name], row[Products.version])
+      }
+  }
 ```
 
 ```sql
-SELECT products.id, products."name", products.version
+SELECT id, name, version
 FROM products
 WHERE products.id = ?
 ```
 
 <!--
-Where does a query execute? Where it is consumed, inside the block: the
-statement runs when `map` iterates. What defines the transaction
-boundary? The braces, not an annotation on a class; there is no proxy
-and no self-invocation trap. No entity is attached to anything: the
-function returns a plain `Product`.
+The query is consumed inside the transaction. No proxy or annotation is
+needed. But each call now owns its boundary. Extract the query again,
+this time making its requirement part of the signature.
+-->
+
+---
+magic-move
+---
+
+# Require a transaction in the signature
+
+<DrawnAnnotation text="context(_: Transaction)" label="Control boundary composition in a compile-time safe way"  :geometry="{ label: { x: 0.6481, y: 0.2097, width: 0.3020 }, connector: { type: 'quadratic', start: { x: 0.3149, y: 0.2228 }, control: { x: 0.3877, y: 0.2304 }, end: { x: 0.4956, y: 0.1905 } } }"/>
+<InlineCompilerError :line="9" text="findProduct" message="No context argument for '_: Transaction' found">
+
+```kotlin jdbc
+import org.jetbrains.exposed.v1.core.Transaction
+import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.jdbc.selectAll
+
+context(_: Transaction)
+fun findProduct(id: Long): Product? =
+  Products.selectAll().where { Products.id eq id }
+    .map { row ->
+      Product(row[Products.id].value, row[Products.name], row[Products.version])
+    }
+    .singleOrNull()
+
+fun example() = findProduct(42)
+```
+</InlineCompilerError>
+
+```sql
+SELECT id, name, version
+FROM products
+WHERE products.id = ?
+```
+
+
+<!--
+The underscore means required context with no local name. This is a
+contract we add to our function, not a requirement on Exposed's raw DSL.
+The compiler checks for a Transaction in scope, not its active lifetime.
+-->
+
+---
+
+# The caller owns the transaction
+
+```kotlin jdbc
+import org.jetbrains.exposed.v1.jdbc.Database
+import org.jetbrains.exposed.v1.jdbc.transactions.transaction
+
+fun lookup(db: Database) = transaction(db) { // [!this Transaction]
+  val first = findProduct(42)
+  val second = findProduct(43)
+  first to second
+}
+```
+
+```sql
+SELECT id, name, version
+FROM products
+WHERE products.id = ?; -- 42
+
+SELECT id, name, version
+FROM products
+WHERE products.id = ?; -- 43
+```
+
+<!--
+Both queries share this transaction boundary. The helper requires a
+transaction without opening one. Keep the receiver inside its active
+block; a context parameter is not a resource-lifetime guarantee.
 -->
 
 ---
 
 # An insert returns the generated key
 
-<DrawnAnnotation text="it[name] = new.name" label="A typed setter: `Column<String>` takes a `String`" :geometry="{ label: { x: 0.7212, y: 0.3105, width: 0.4604 } }" />
-<DrawnAnnotation text="[Products.id]" label="The generated id, as a `Long`" :geometry="{ label: { x: 0.7452, y: 0.5009, width: 0.2722 } }" />
+<DrawnAnnotation text="row[name] = new.name" label="A typed setter: `Column<String>` takes a `String`" :geometry="{ label: { x: 0.7266, y: 0.2992, width: 0.4604 }, connector: { type: 'quadratic', start: { x: 0.3261, y: 0.3141 }, control: { x: 0.4107, y: 0.3361 }, end: { x: 0.4953, y: 0.2985 } } }" />
+<DrawnAnnotation text="[Products.id].value" label="The generated id, as a `Long`" :geometry="{ label: { x: 0.6630, y: 0.5376, width: 0.2722 }, connector: { type: 'quadratic', start: { x: 0.4372, y: 0.5180 }, control: { x: 0.4786, y: 0.5455 }, end: { x: 0.5225, y: 0.5401 } } }" />
 
 ```kotlin jdbc
 import org.jetbrains.exposed.v1.jdbc.Database
@@ -104,13 +327,19 @@ import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 
 fun create(db: Database, new: NewProduct): Product = transaction(db) {
-  val id = Products.insert { it[name] = new.name }[Products.id]
-  Product(id, new.name)
+  val inserted = Products.insert { row ->
+    row[name] = new.name
+    row[version] = new.version
+  }
+  Product(
+    id = inserted[Products.id].value,
+    name = new.name
+  )
 }
 ```
 
 ```sql
-INSERT INTO products ("name") VALUES (?)
+INSERT INTO products (name) VALUES (?)
 ```
 
 <!--
@@ -297,14 +526,16 @@ class ExposedProducts(
 ) : ProductService {
   override suspend fun find(id: Long): Product? = withContext(dbContext) {
     transaction(db) {
-      Products.selectAll().where { Products.id eq id }
-        .map {
-          Product(it[Products.id], it[Products.name], it[Products.version])
-        }
-        .singleOrNull()
+      findProduct(id)
     }
   }
 }
+```
+
+```sql
+SELECT id, name, version
+FROM products
+WHERE products.id = ?
 ```
 
 <!--
@@ -374,10 +605,14 @@ import org.jetbrains.exposed.v1.r2dbc.transactions.suspendTransaction
 
 class R2dbcProducts(private val db: R2dbcDatabase) {
   suspend fun create(new: NewProduct): Product = suspendTransaction(db) {
-    val id = Products.insert { it[name] = new.name }[Products.id]
+    val id = Products.insert { it[name] = new.name }[Products.id].value
     Product(id, new.name)
   }
 }
+```
+
+```sql
+INSERT INTO products (name) VALUES (?)
 ```
 
 <!--
@@ -469,7 +704,7 @@ class ExposedProducts(
   suspend fun create(new: NewProduct) = withContext<CreateProduct>(dbContext) {
     try {
       val id = transaction(db) {
-        Products.insert { it[name] = new.name }[Products.id]
+        Products.insert { it[name] = new.name }[Products.id].value
       }
       CreateProduct.Created(Product(id, new.name))
     } catch (e: ExposedSQLException) {
@@ -478,6 +713,10 @@ class ExposedProducts(
     }
   }
 }
+```
+
+```sql
+INSERT INTO products (name) VALUES (?)
 ```
 
 <!--
@@ -568,7 +807,7 @@ not to this test.
 
 # Query, transaction, constraint: all in view
 
-- `object Products : Table` → the schema, in Kotlin; migrations deploy it
+- `object Products : LongIdTable` → the schema, in Kotlin; migrations deploy it
 - `transaction(db) { }` → the boundary is a block
 - `withContext(dbContext)` → who waits, decided in set-up
 - `sealed interface CreateProduct` → the expected failure, in the signature

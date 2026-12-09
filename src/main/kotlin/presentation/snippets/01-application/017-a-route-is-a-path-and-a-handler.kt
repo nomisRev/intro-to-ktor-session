@@ -12,7 +12,7 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
 import io.ktor.server.util.getValue
 
-fun Application.module(products: ProductService) {
+fun Application.productRoutes(products: ProductService) =
   routing {
     get("/products/{id}") {
       val id: Long by call.pathParameters
@@ -22,5 +22,4 @@ fun Application.module(products: ProductService) {
       if (product == null) call.respond(HttpStatusCode.NotFound)
       else call.respondText(product.name)
     }
-  }
 }

@@ -33,7 +33,7 @@ import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import org.jetbrains.exposed.v1.core.Table
+import org.jetbrains.exposed.v1.core.dao.id.LongIdTable
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.exceptions.ExposedSQLException
@@ -121,11 +121,9 @@ class InMemoryProducts : ProductService {
   }
 }
 
-object Products : Table("products") {
-  val id = long("id").autoIncrement()
+object Products : LongIdTable("products") {
   val name = varchar("name", 100).uniqueIndex()
   val version = integer("version").default(1)
-  override val primaryKey = PrimaryKey(id)
 }
 
 /** SQL standard: the same on PostgreSQL and H2. */
@@ -138,14 +136,14 @@ class ExposedProducts(
   override suspend fun find(id: Long): Product? = withContext(dbContext) {
     transaction(db) {
       Products.selectAll().where { Products.id eq id }
-        .map { row -> Product(row[Products.id], row[Products.name], row[Products.version]) }
+        .map { row -> Product(row[Products.id].value, row[Products.name], row[Products.version]) }
         .singleOrNull()
     }
   }
 
   override suspend fun create(new: NewProduct): CreateProduct = withContext(dbContext) {
     try {
-      val id = transaction(db) { Products.insert { it[name] = new.name }[Products.id] }
+      val id = transaction(db) { Products.insert { it[name] = new.name }[Products.id].value }
       CreateProduct.Created(Product(id, new.name))
     } catch (e: ExposedSQLException) {
       if (e.sqlState == UNIQUE_VIOLATION) CreateProduct.NameTaken(new.name) else throw e
@@ -250,3 +248,10 @@ val ServerTiming = createRouteScopedPlugin("ServerTiming", ::ServerTimingConfig)
     call.response.headers.append("Server-Timing", "$metric;dur=$elapsed")
   }
 }
+
+// Shared query for slides that demonstrate the caller's transaction boundary.
+context(_: org.jetbrains.exposed.v1.core.Transaction)
+fun findProduct(id: Long): Product? =
+  Products.selectAll().where { Products.id eq id }
+    .map { Product(it[Products.id].value, it[Products.name], it[Products.version]) }
+    .singleOrNull()

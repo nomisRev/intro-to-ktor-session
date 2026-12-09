@@ -11,4 +11,5 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class Config(val host: String, val port: Int)
 
-val config = ApplicationConfig("application.yaml").getAs<Config>()
+val config = ApplicationConfig("application.yaml")
+  .getAs<Config>()

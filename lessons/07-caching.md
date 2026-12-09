@@ -16,8 +16,8 @@ kodee: wave
 
 # The handler names the validator and the policy
 
-<DrawnAnnotation text="call.response.etag(product.etag())" label="The row version, quoted: it changes when the product does" :geometry="{ label: { x: 0.6701, y: 0.4909, width: 0.5625 } }" />
-<DrawnAnnotation text="CacheControl.MaxAge(maxAgeSeconds = 60)" label="Who may keep it, and for how long" color="var(--fundamentals-blue)" :geometry="{ label: { x: 0.7847, y: 0.5537, width: 0.3333 } }" />
+<DrawnAnnotation text="call.response.etag(product.etag())" label="The row version, quoted: it changes when the product does" :geometry="{ label: { x: 0.6932, y: 0.4104, width: 0.3180 }, connector: { type: 'quadratic', start: { x: 0.4838, y: 0.5012 }, control: { x: 0.4869, y: 0.4313 }, end: { x: 0.5536, y: 0.3961 } } }" />
+<DrawnAnnotation text="CacheControl.MaxAge(maxAgeSeconds = 60)" label="Who may keep it, and for how long" color="var(--fundamentals-blue)" :geometry="{ label: { x: 0.6479, y: 0.6110, width: 0.3333 } }" />
 
 ```kotlin
 import io.ktor.http.CacheControl
@@ -29,10 +29,12 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.util.getValue
 
-fun Route.productRoutes(products: ProductService) {
-  get("/products/{id}") {
-    val id: Long by call.pathParameters
-    val product = products.find(id) ?: return@get call.respond(NotFound)
+fun Route.productRoutes(products: ProductService) = get("/products/{id}") {
+  val id: Long by call.pathParameters
+  val product = products.find(id)
+  if (product == null) {
+    call.respond(HttpStatusCode.NotFound)
+  } else { 
     call.response.etag(product.etag())
     call.response.cacheControl(CacheControl.MaxAge(maxAgeSeconds = 60))
     call.respond(product)
@@ -57,8 +59,8 @@ first slide for this.
 
 # `ConditionalHeaders` answers `If-None-Match`
 
-<DrawnAnnotation text="install(ConditionalHeaders)" label="Compares request preconditions with the response's validators" :geometry="{ label: { x: 0.6514, y: 0.3552, width: 0.6 } }" />
-<DrawnAnnotation text="304 Not Modified" label="`If-None-Match: &quot;v1&quot;`: no body is sent" :geometry="{ label: { x: 0.6704, y: 0.6243, width: 0.3701 } }" />
+<DrawnAnnotation text="install(ConditionalHeaders)" label="Compares request preconditions with the response's validators" :geometry="{ label: { x: 0.5803, y: 0.3709, width: 0.6000 }, connector: { type: 'quadratic', start: { x: 0.3087, y: 0.3227 }, control: { x: 0.3116, y: 0.3595 }, end: { x: 0.4230, y: 0.3713 } } }" />
+<DrawnAnnotation text="304 Not Modified" label="`If-None-Match: &quot;v1&quot;`: no body is sent" :geometry="{ label: { x: 0.5371, y: 0.7374, width: 0.3701 } }" />
 
 ```kotlin
 import io.ktor.serialization.kotlinx.json.json
@@ -90,44 +92,10 @@ when the client already has that version.
 
 ---
 
-# `version { }` sees bytes, not the entity
-
-<DrawnAnnotation text="version { _, content ->" label="The plugin's own place to compute validators" :geometry="{ label: { x: 0.5895, y: 0.3966, width: 0.4299 } }" />
-<DrawnAnnotation text="TextContent" label="Already JSON text: the `Product` and its version are gone" color="red" :geometry="{ label: { x: 0.5181, y: 0.7379, width: 0.534 } }" />
-
-```kotlin
-import io.ktor.http.content.Version
-import io.ktor.server.application.Application
-import io.ktor.server.application.install
-import io.ktor.server.plugins.conditionalheaders.ConditionalHeaders
-
-fun Application.module(products: ProductService) {
-  install(ConditionalHeaders) { // [!this ConditionalHeadersConfig]
-    version { _, content ->
-      println("version { } sees: ${content::class.simpleName}")
-      emptyList<Version>()
-    }
-  }
-  routes(products)
-}
-```
-```console
-version { } sees: TextContent
-```
-
-<!--
-Run of `Demo5Kt`. The hook runs after `ContentNegotiation`, as the trace
-in part 3 predicts. A validator derived here would have to hash the
-bytes; the handler has the row version for free, which is why the
-handler sets the header.
--->
-
----
-
 # A `304` saves the body, not the query
 
-<DrawnAnnotation text="products.find(id)" label="Runs on every request: the validator comes from the row" color="red" :geometry="{ label: { x: 0.683, y: 0.4433, width: 0.5368 } }" />
-<DrawnAnnotation text="repository queries so far: 2" label="One `200`, one `304`, two queries" :geometry="{ label: { x: 0.2018, y: 0.7867, width: 0.3042 } }" />
+<DrawnAnnotation text="products.find(id)" label="Runs on every request: the validator comes from the row" color="red" :geometry="{ label: { x: 0.6609, y: 0.3413, width: 0.2977 }, connector: { type: 'quadratic', start: { x: 0.4051, y: 0.3202 }, control: { x: 0.4215, y: 0.3481 }, end: { x: 0.5217, y: 0.3339 } } }" />
+<DrawnAnnotation text="repository queries so far: 2" label="One `200`, one `304`, two queries" :geometry="{ label: { x: 0.3175, y: 0.9277, width: 0.3042 } }" />
 
 ```kotlin
 import io.ktor.http.HttpStatusCode.Companion.NotFound
@@ -137,11 +105,14 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.util.getValue
 
-fun Route.productRoutes(products: ProductService) {
-  get("/products/{id}") {
-    val id: Long by call.pathParameters
-    val product = products.find(id) ?: return@get call.respond(NotFound)
+fun Route.productRoutes(products: ProductService) = get("/products/{id}") {
+  val id: Long by call.pathParameters
+  val product = products.find(id)
+  if (product == null) {
+    call.respond(HttpStatusCode.NotFound)
+  } else {
     call.response.etag(product.etag())
+    call.response.cacheControl(CacheControl.MaxAge(maxAgeSeconds = 60))
     call.respond(product)
   }
 }
@@ -164,9 +135,9 @@ and neither is on this slide.
 # `If-Match` after the write is too late
 
 <DrawnAnnotation text="products.rename(id, new.name)" label="Committed" color="red" :geometry="{ label: { x: 0.656, y: 0.3967, width: 0.1174 } }" />
-<DrawnAnnotation text="call.response.etag(updated.etag())" label="The natural thing: report the new validator" :geometry="{ label: { x: 0.6975, y: 0.4577, width: 0.4021 } }" />
-<DrawnAnnotation text="412 Precondition Failed" label="Sent with the current `If-Match: &quot;v1&quot;`" color="red" :geometry="{ label: { x: 0.7476, y: 0.5613, width: 0.3701 } }" />
-<DrawnAnnotation text="version=2" label="And the row changed anyway" color="red" :geometry="{ label: { x: 0.8097, y: 0.3294, width: 0.2833 } }" />
+<DrawnAnnotation text="call.response.etag(updated.etag())" label="The natural thing: report the new validator" :geometry="{ label: { x: 0.5510, y: 0.5160, width: 0.4021 }, connector: { type: 'quadratic', start: { x: 0.3735, y: 0.4648 }, control: { x: 0.3811, y: 0.4795 }, end: { x: 0.4580, y: 0.5167 } } }" />
+<DrawnAnnotation text="412 Precondition Failed" label="Sent with the current `If-Match: &quot;v1&quot;`" color="red" :geometry="{ label: { x: 0.7401, y: 0.7114, width: 0.3701 }, connector: { type: 'quadratic', start: { x: 0.5007, y: 0.6931 }, control: { x: 0.5158, y: 0.7133 }, end: { x: 0.5511, y: 0.7087 } } }" />
+<DrawnAnnotation text="version=2" label="And the row changed anyway" color="red" :geometry="{ label: { x: 0.5982, y: 0.8494, width: 0.2833 } }" />
 
 ```kotlin
 import io.ktor.server.request.receive
@@ -248,14 +219,11 @@ overwritten product.
 -->
 
 ---
-zoom: 0.8
----
 
 # A version mismatch is a `412`
 
-<DrawnAnnotation text="HttpHeaders.IfMatch" label="The version the client last saw" :geometry="{ label: { x: 0.833, y: 0.3705, width: 0.2368 } }" />
-<DrawnAnnotation text="UpdateProduct.VersionMismatch ->" label="The same sealed mapping as `409` in part 5" :geometry="{ label: { x: 0.6579, y: 0.6135, width: 0.325 } }" />
-<DrawnAnnotation text="412 Precondition Failed" label="Stale `&quot;v1&quot;`: the row is untouched" :geometry="{ label: { x: 0.6932, y: 0.687, width: 0.259 } }" />
+<DrawnAnnotation text="HttpHeaders.IfMatch" label="The version the client last saw" :geometry="{ label: { x: 0.8330, y: 0.3705, width: 0.2368 }, connector: { type: 'quadratic', start: { x: 0.6672, y: 0.3228 }, control: { x: 0.6905, y: 0.3371 }, end: { x: 0.7466, y: 0.3488 } } }" />
+<DrawnAnnotation text="412 Precondition Failed" label="Stale `&quot;v1&quot;`: the row is untouched" :geometry="{ label: { x: 0.7508, y: 0.6605, width: 0.4051 }, connector: { type: 'quadratic', start: { x: 0.5498, y: 0.6629 }, control: { x: 0.5691, y: 0.6712 }, end: { x: 0.5851, y: 0.6629 } } }" />
 
 ```kotlin
 import io.ktor.http.HttpHeaders
@@ -267,16 +235,13 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.put
 import io.ktor.server.util.getValue
 
-fun Route.renameProduct(products: ProductService) {
-  put("/products/{id}") {
-    val id: Long by call.pathParameters
-    val expected = call.request.headers[HttpHeaders.IfMatch]?.toVersion()
-      ?: return@put call.respond(PreconditionRequired)
-    val new = call.receive<NewProduct>()
-    when (val result = products.rename(id, new.name, expected)) {
-      is UpdateProduct.Updated -> call.respond(result.product) // [!smartcast result]
-      UpdateProduct.VersionMismatch -> call.respond(PreconditionFailed)
-    }
+fun Route.renameProduct(products: ProductService) = put("/products/{id}") {
+  val id: Long by call.pathParameters
+  val version = call.request.headers[HttpHeaders.IfMatch]?.toVersion() ?: return@put call.respond(HttpStatusCode.PreconditionRequired)
+  val new = call.receive<NewProduct>()
+  when (val result = products.rename(id, new.name, version)) {
+    is UpdateProduct.Updated -> call.respond(result.product)
+    UpdateProduct.VersionMismatch -> call.respond(PreconditionFailed)
   }
 }
 ```
@@ -298,8 +263,8 @@ missing `If-Match` is refused here with `428`; that is a policy choice.
 
 # Personal data is not stored
 
-<DrawnAnnotation text="install(CachingHeaders)" label="On this route only" :geometry="{ label: { x: 0.5173, y: 0.2805, width: 0.1757 } }" />
-<DrawnAnnotation text="CacheControl.NoStore(null)" label="No browser, no proxy keeps this response" :geometry="{ label: { x: 0.8194, y: 0.4631, width: 0.2639 } }" />
+<DrawnAnnotation text="install(CachingHeaders)" label="On this route only" :geometry="{ label: { x: 0.5213, y: 0.2800, width: 0.1757 }, connector: { type: 'quadratic', start: { x: 0.3768, y: 0.3321 }, control: { x: 0.3851, y: 0.2753 }, end: { x: 0.4276, y: 0.2770 } } }" />
+<DrawnAnnotation text="CacheControl.NoStore(null)" label="No browser, no proxy keeps this response" :geometry="{ label: { x: 0.8152, y: 0.4946, width: 0.2639 }, connector: { type: 'quadratic', start: { x: 0.6974, y: 0.4175 }, control: { x: 0.6983, y: 0.4334 }, end: { x: 0.7075, y: 0.4586 } } }" />
 <DrawnAnnotation text="Cache-Control: no-store" />
 
 ```kotlin
@@ -345,7 +310,7 @@ installed, because the plugin is what reads it.
 | --- | --- |
 | HSTS, HTTPS redirect | `HSTS`, `HttpsRedirect`, or the ingress |
 | Forwarded headers | `ForwardedHeaders`, `XForwardedHeaders` |
-| Metrics | `MicrometerMetrics` |
+| Metrics | (Micrometer) `Metrics` |
 | Rate limiting | `RateLimit`, or the gateway |
 
 <style>

@@ -10,15 +10,14 @@ import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
 
-fun Route.createProduct(products: ProductService) {
-  post("/products") {
-    when (val result = products.create(call.receive<NewProduct>())) {
-      is CreateProduct.Created ->
-        call.respond(HttpStatusCode.Created, result.product)
-      is CreateProduct.NameTaken -> call.respond(
-        HttpStatusCode.Conflict,
-        Problem("Product name taken", "'${result.name}' already exists"),
-      )
-    }
+fun Route.createProduct(products: ProductService) = post("/products") {
+  val new = call.receive<NewProduct>()
+  val created = products.create(new)
+  when (created) {
+    is Created -> call.respond(HttpStatusCode.Created, created.product)
+    is NameTaken -> call.respond(
+      HttpStatusCode.Conflict,
+      Problem("Product name taken", "'${created.name}' already exists"),
+    )
   }
 }

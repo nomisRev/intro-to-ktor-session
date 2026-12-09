@@ -18,9 +18,9 @@ zoom: 0.88
 
 # The module lists everything that is active
 
-<DrawnAnnotation text="install(ConditionalHeaders)" label="Four plugins for every route" :geometry="{ label: { x: 0.5124, y: 0.3299, width: 0.2368 } }" />
-<DrawnAnnotation text="authenticateWith(roleAuth, roles = setOf(Role.Admin))" label="Writes need an `Admin`" color="var(--fundamentals-blue)" :geometry="{ label: { x: 0.83, y: 0.4759, width: 0.1938 } }" />
-<DrawnAnnotation text="publicRoutes()" label="One plugin for one subtree" :geometry="{ label: { x: 0.5651, y: 0.647, width: 0.2299 } }" />
+<DrawnAnnotation text="install(ConditionalHeaders)" label="Our plugins for every route" :geometry="{ label: { x: 0.5124, y: 0.3299, width: 0.2368 } }" />
+<DrawnAnnotation text="authenticateWith(roleAuth, roles = setOf(Role.Admin))" label="Writes need an `Admin`" color="var(--fundamentals-blue)" :geometry="{ label: { x: 0.8150, y: 0.5211, width: 0.1938 }, connector: { type: 'quadratic', start: { x: 0.6001, y: 0.4938 }, control: { x: 0.6609, y: 0.5259 }, end: { x: 0.7153, y: 0.5245 } } }" />
+<DrawnAnnotation text="publicRoutes()" label="One plugin for one subtree" :geometry="{ label: { x: 0.4093, y: 0.8735, width: 0.2299 }, connector: { type: 'quadratic', start: { x: 0.2307, y: 0.8352 }, control: { x: 0.2563, y: 0.8632 }, end: { x: 0.2893, y: 0.8729 } } }" />
 
 ```kotlin
 import io.ktor.http.HttpStatusCode

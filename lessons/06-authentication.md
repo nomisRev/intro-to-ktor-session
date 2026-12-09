@@ -331,3 +331,33 @@ val roleAuth = jwtAuth.withRoles { user -> user.roles }
 > **The compiler checks that a principal exists.**
 >
 > Tokens and roles are still checked on every request, at runtime.
+
+---
+class: table-slide
+---
+
+# Other ways to authenticate
+
+| When you have… | Ktor provides… |
+| --- | --- |
+| A username and password | Basic, Digest, form authentication; LDAP validation |
+| A key sent by an API client | API key authentication |
+| A user returning in a browser | Sessions, including typed sessions |
+| An external login provider | OAuth 2.0; OIDC adds identity |
+| An enterprise SAML provider | SAML support coming in **3.7.0** |
+| Your own credential format | Custom authentication providers |
+
+<!--
+Bearer and JWT are the examples, not the whole authentication API.
+Basic needs HTTPS; Base64 does not protect a password.
+The SAML version is the session author's roadmap note.
+
+Other typed building blocks: authenticateWithAnyOf accepts alternative
+schemes; orAnonymous supplies a guest principal only when credentials are
+absent; mapPrincipal turns a verified principal into the application's type.
+Named providers and typed schemes can coexist. Custom authorization can
+use AuthenticationChecked when role checks are not enough.
+Sources:
+https://ktor.io/docs/server-auth.html
+https://ktor.io/docs/server-typed-auth.html
+-->

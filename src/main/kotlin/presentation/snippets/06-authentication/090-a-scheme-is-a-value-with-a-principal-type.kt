@@ -8,6 +8,6 @@ import io.ktor.server.auth.bearer
 
 val bearerAuth = bearer<User>("catalogue") {
   validate { credential ->
-    Tokens.find(credential.token)
+    Tokens.findUserOrNull(credential.token)
   }
 }

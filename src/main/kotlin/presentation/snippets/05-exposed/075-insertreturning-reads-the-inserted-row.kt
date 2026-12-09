@@ -8,13 +8,15 @@ import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.insertReturning
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 
-fun create(db: Database, new: NewProduct): Product = transaction(db) {
-  val row = Products.insertReturning {
+context(_: Transaction)
+fun create(new: NewProduct): Product {
+  val row = Products.insertReturning([id, name, version]) { insert: InsertStatement<Long> ->
     it[name] = new.name
+    it[version] = new.version
   }.single()
   Product(
-    id = row[Products.id].value,
-    name = row[Products.name],
-    version = row[Products.version],
+    id = row[id].value,
+    name = row[name],
+    version = row[version],
   )
 }

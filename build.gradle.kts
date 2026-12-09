@@ -20,7 +20,7 @@ dependencies {
   for (module in listOf(
     "core", "netty", "content-negotiation", "status-pages", "request-validation",
     "default-headers", "compression", "conditional-headers", "caching-headers", "cors",
-    "call-id", "call-logging", "auth", "auth-jwt", "test-host",
+    "call-id", "call-logging", "auth", "auth-jwt", "auth-oidc", "test-host",
   )) implementation("io.ktor:ktor-server-$module:$ktorVersion")
   implementation("io.ktor:ktor-serialization-kotlinx-json:$ktorVersion")
   implementation("io.ktor:ktor-client-content-negotiation:$ktorVersion")

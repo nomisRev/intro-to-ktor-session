@@ -5,14 +5,11 @@ package presentation.snippets.s06authentication.slide95
 
 import presentation.support.*
 import io.ktor.server.auth.AuthenticationRole
-import io.ktor.server.auth.AuthenticationScheme
-import io.ktor.server.auth.AuthenticationSchemeWithRoles
 import io.ktor.server.auth.withRoles
-import presentation.support.User
 
 enum class Role : AuthenticationRole { Reader, Admin }
 
 data class User(val name: String, val roles: Set<Role>)
 
-val roleAuth: AuthenticationSchemeWithRoles<User, presentation.support.Role, Unit, AuthenticationScheme<User, Unit>> =
+val roleAuth: AuthenticationSchemeWithRoles<User, Role, Unit, AuthenticationScheme<User, Unit>> =
   bearerAuth.withRoles { user -> user.roles }

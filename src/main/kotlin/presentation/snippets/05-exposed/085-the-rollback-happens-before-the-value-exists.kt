@@ -16,10 +16,11 @@ class ExposedProducts(
   private val dbContext: CoroutineContext,
 ) {
 
-  suspend fun create(new: NewProduct) = withContext<CreateProduct>(dbContext) {
+  suspend fun create(new: NewProduct) = withContext(dbContext) {
     try {
       val id = transaction(db) {
-        Products.insert { it[name] = new.name }[Products.id].value
+        val row = Products.insert { it[name] = new.name }
+        row[Products.id].value
       }
       CreateProduct.Created(Product(id, new.name))
     } catch (e: ExposedSQLException) {

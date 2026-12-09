@@ -18,14 +18,16 @@ kodee: wave
 
 > Experimental in Ktor 3.6.0
 
-<DrawnAnnotation text="bearer<User>" label="The application's own `User`, not a library principal" :geometry="{ label: { x: 0.4786, y: 0.4812, width: 0.4736 } }" />
-<DrawnAnnotation text="Tokens.find(credential.token)" label="`null` rejects the request: the handler never runs" :geometry="{ label: { x: 0.7198, y: 0.229, width: 0.4632 } }" />
+<DrawnAnnotation on="0" text="bearer<User>" label="The application's own `User`, not a library principal" :geometry="{ label: { x: 0.6103, y: 0.2197, width: 0.4046 }, connector: { type: 'quadratic', start: { x: 0.3743, y: 0.3221 }, control: { x: 0.3722, y: 0.2395 }, end: { x: 0.4942, y: 0.2054 } } }" />
+<DrawnAnnotation on="1" text="Tokens.findUserOrNull(credential.token)" label="`null` rejects the request: the handler never runs" :geometry="{ label: { x: 0.6391, y: 0.4901, width: 0.5305 }, connector: { type: 'quadratic', start: { x: 0.2894, y: 0.4362 }, control: { x: 0.2973, y: 0.5088 }, end: { x: 0.3934, y: 0.4967 } } }" />
 
 ```kotlin
 import io.ktor.server.auth.bearer
 
-val bearerAuth = bearer<User>("catalogue") {
-  validate { credential -> Tokens.find(credential.token) }
+val bearerAuth = bearer<User>("catalogue") { // [!this TypedBearerAuthConfig<User>]
+  validate { credential -> // [!this RoutingContext]
+    Tokens.findUserOrNull(credential.token)
+  }
 }
 ```
 
@@ -41,8 +43,8 @@ API it sits beside is stable and remains.
 
 # Inside `authenticateWith`, the principal exists
 
-<DrawnAnnotation text="authenticateWith(bearerAuth)" label="No valid token, no handler: `401`" :geometry="{ label: { x: 0.7035, y: 0.3078, width: 0.3021 } }" />
-<DrawnAnnotation text="call.principal" label="A `User`, not a `User?`: no cast, no null check" :geometry="{ label: { x: 0.6836, y: 0.4025, width: 0.4153 } }" />
+<DrawnAnnotation text="authenticateWith(bearerAuth)" label="No valid token: `401`" :geometry="{ label: { x: 0.7111, y: 0.3058, width: 0.3021 }, connector: { type: 'quadratic', start: { x: 0.3937, y: 0.2701 }, control: { x: 0.5012, y: 0.3297 }, end: { x: 0.6118, y: 0.3056 } } }" />
+<DrawnAnnotation text="call.principal" label="A `User`, not a `User?`: no cast, no null check" :geometry="{ label: { x: 0.6836, y: 0.4025, width: 0.4153 }, connector: { type: 'quadratic', start: { x: 0.4380, y: 0.3684 }, control: { x: 0.4459, y: 0.3811 }, end: { x: 0.4708, y: 0.4023 } } }" />
 
 ```kotlin
 import io.ktor.server.auth.authenticateWith
@@ -77,7 +79,7 @@ at runtime. Here the block puts a `PrincipalContext<User>` in scope and
 
 # Outside the block, it does not compile
 
-<DrawnAnnotation text="get(&quot;/public/me&quot;)" label="A route nobody protected" color="red" :geometry="{ label: { x: 0.4095, y: 0.3748, width: 0.2521 } }" />
+<DrawnAnnotation text="get(&quot;/public/me&quot;)" label="A route nobody protected" color="red" :geometry="{ label: { x: 0.4936, y: 0.2211, width: 0.2521 }, connector: { type: 'quadratic', start: { x: 0.2708, y: 0.2684 }, control: { x: 0.3302, y: 0.2676 }, end: { x: 0.3706, y: 0.2393 } } }" />
 
 ```kotlin
 import io.ktor.server.auth.principal
@@ -102,8 +104,8 @@ line before the application starts.
 
 # `principal` asks for a context parameter
 
-<DrawnAnnotation text="context(authCtx: PrincipalContext<P>)" label="Required at the call site, supplied by the enclosing block" :geometry="{ label: { x: 0.7156, y: 0.2735, width: 0.3486 } }" />
-<DrawnAnnotation text="context(PrincipalContext<P>) Route.() -> Unit" label="`authenticateWith` is where it comes from" color="var(--fundamentals-blue)" :geometry="{ label: { x: 0.7486, y: 0.3743, width: 0.4056 } }" />
+<DrawnAnnotation text="context(authCtx: PrincipalContext<P>)" label="Required at the call site, supplied by the enclosing block" :geometry="{ label: { x: 0.7089, y: 0.2371, width: 0.3486 }, connector: { type: 'quadratic', start: { x: 0.4726, y: 0.2191 }, control: { x: 0.5280, y: 0.1948 }, end: { x: 0.5820, y: 0.2228 } } }" />
+<DrawnAnnotation text="context(PrincipalContext<P>) Route.() -> Unit" label="`authenticateWith` is where it comes from" color="var(--fundamentals-blue)" :geometry="{ label: { x: 0.6917, y: 0.5611, width: 0.4056 } }" />
 
 ```kotlin no-compile
 context(authCtx: PrincipalContext<P>)
@@ -127,9 +129,9 @@ thread-local.
 # Optional means missing, not invalid
 
 <DrawnAnnotation text="authenticateWithOptional(bearerAuth)" />
-<DrawnAnnotation text="call.principalOrNull" label="A `User?`: the type says a guest is possible" :geometry="{ label: { x: 0.7503, y: 0.4025, width: 0.4021 } }" />
-<DrawnAnnotation text="200 OK" :line="1" label="No token" :geometry="{ label: { x: 0.5105, y: 0.6175, width: 0.0951 } }" />
-<DrawnAnnotation text="401 Unauthorized" label="A token that is wrong is still rejected" color="red" :geometry="{ label: { x: 0.6414, y: 0.6852, width: 0.3549 } }" />
+<DrawnAnnotation text="call.principalOrNull" label="A `User?`: the type says a guest is possible" :geometry="{ label: { x: 0.6538, y: 0.4528, width: 0.4021 } }" />
+<DrawnAnnotation text="200 OK" :line="1" label="No token" :geometry="{ label: { x: 0.5179, y: 0.6094, width: 0.0951 }, connector: { type: 'quadratic', start: { x: 0.3372, y: 0.5922 }, control: { x: 0.4011, y: 0.6310 }, end: { x: 0.4676, y: 0.6099 } } }" />
+<DrawnAnnotation text="401 Unauthorized" label="A token that is wrong is still rejected" color="red" :geometry="{ label: { x: 0.6380, y: 0.6949, width: 0.3549 }, connector: { type: 'quadratic', start: { x: 0.4363, y: 0.6993 }, control: { x: 0.4457, y: 0.7036 }, end: { x: 0.4552, y: 0.6993 } } }" />
 
 ```kotlin
 import io.ktor.server.auth.authenticateWithOptional
@@ -166,8 +168,8 @@ optional.
 
 > Experimental: the role API may still change
 
-<DrawnAnnotation text="enum class Role : AuthenticationRole" label="The application's roles, as a type" :geometry="{ label: { x: 0.2071, y: 0.5781, width: 0.3132 } }" />
-<DrawnAnnotation text="withRoles { user -> user.roles }" label="A second scheme value, built from the first" :geometry="{ label: { x: 0.7458, y: 0.5732, width: 0.4111 } }" />
+<DrawnAnnotation text="enum class Role : AuthenticationRole" label="The application's roles, as a type" :geometry="{ label: { x: 0.7868, y: 0.3589, width: 0.3223 }, connector: { type: 'quadratic', start: { x: 0.4530, y: 0.3438 }, control: { x: 0.5367, y: 0.3859 }, end: { x: 0.6217, y: 0.3527 } } }" />
+<DrawnAnnotation text="withRoles { user -> user.roles }" label="A second scheme value, built from the first" :geometry="{ label: { x: 0.5563, y: 0.6709, width: 0.4625 }, connector: { type: 'quadratic', start: { x: 0.4506, y: 0.5753 }, control: { x: 0.4515, y: 0.6023 }, end: { x: 0.4464, y: 0.6467 } } }" />
 
 ```kotlin
 import io.ktor.server.auth.AuthenticationRole
@@ -177,7 +179,8 @@ enum class Role : AuthenticationRole { Reader, Admin }
 
 data class User(val name: String, val roles: Set<Role>)
 
-val roleAuth = bearerAuth.withRoles { user -> user.roles }
+val roleAuth: AuthenticationSchemeWithRoles<User, Role, Unit, AuthenticationScheme<User, Unit>> =
+  bearerAuth.withRoles { user -> user.roles }
 ```
 
 <!--
@@ -190,9 +193,9 @@ the application already has on its own `User`. No string role names, no
 
 # A missing role is `403`, a missing user is `401`
 
-<DrawnAnnotation text="roles = setOf(Role.Admin)" label="The requirement sits on the route, next to what it protects" :geometry="{ label: { x: 0.674, y: 0.4041, width: 0.5549 } }" />
-<DrawnAnnotation text="401 Unauthorized" label="No token" :geometry="{ label: { x: 0.5217, y: 0.6177, width: 0.0951 } }" />
-<DrawnAnnotation text="403 Forbidden" label="Linus: authenticated, a `Reader`" color="red" :geometry="{ label: { x: 0.5915, y: 0.6765, width: 0.3 } }" />
+<DrawnAnnotation text="roles = setOf(Role.Admin)" label="The requirement sits on the route, next to what it protects" :geometry="{ label: { x: 0.6740, y: 0.4041, width: 0.5549 }, connector: { type: 'quadratic', start: { x: 0.4373, y: 0.2769 }, control: { x: 0.4387, y: 0.3265 }, end: { x: 0.4373, y: 0.3846 } } }" />
+<DrawnAnnotation text="401 Unauthorized" label="No token" :geometry="{ label: { x: 0.5453, y: 0.5865, width: 0.0951 }, connector: { type: 'quadratic', start: { x: 0.4603, y: 0.5850 }, control: { x: 0.4782, y: 0.5936 }, end: { x: 0.4962, y: 0.5864 } } }" />
+<DrawnAnnotation text="403 Forbidden" label="Linus: authenticated, a `Reader`" color="red" :geometry="{ label: { x: 0.6114, y: 0.6436, width: 0.3000 }, connector: { type: 'quadratic', start: { x: 0.4267, y: 0.6312 }, control: { x: 0.4404, y: 0.6417 }, end: { x: 0.4557, y: 0.6431 } } }" />
 <DrawnAnnotation text="201 Created" label="Ada: an `Admin`" :geometry="{ label: { x: 0.3471, y: 0.7943, width: 0.1458 } }" />
 
 ```kotlin
@@ -245,11 +248,9 @@ and one assertion in the route tests.
 
 # A JWT changes the scheme, not the handlers
 
-<DrawnAnnotation text="jwt<User>" label="The same principal type" :geometry="{ label: { x: 0.446, y: 0.549, width: 0.2326 } }" />
-<DrawnAnnotation text="verifier(" label="Signature and issuer: checked before `validate` sees a claim" :geometry="{ label: { x: 0.483, y: 0.6059, width: 0.5729 } }" />
-<DrawnAnnotation text="User(name, roles.map(Role::valueOf).toSet())" label="Claims become the application's `User`" :geometry="{ label: { x: 0.7674, y: 0.5448, width: 0.3681 } }" />
+<DrawnAnnotation text="jwt<User>" label="The same principal type" :geometry="{ label: { x: 0.7524, y: 0.1935, width: 0.2326 }, connector: { type: 'quadratic', start: { x: 0.3153, y: 0.2247 }, control: { x: 0.4758, y: 0.2373 }, end: { x: 0.6367, y: 0.2002 } } }" />
 
-```kotlin
+```kotlin{1,9}
 import com.auth0.jwt.JWT
 import com.auth0.jwt.algorithms.Algorithm
 import io.ktor.server.auth.jwt.jwt
@@ -268,13 +269,55 @@ val jwtAuth = jwt<User>("catalogue-jwt") {
 val roleAuth = jwtAuth.withRoles { user -> user.roles }
 ```
 
-<!--
-Shown, not live-coded. With `roleAuth` built from this scheme, the
-protected routes compile unchanged and the same three requests give
-`401`, `403`, `201`: a forged signature is a `401`. An identity provider
-replaces the shared secret with a JWK set; the handlers still see a
-`User`.
--->
+---
+
+# A JWT changes the scheme, not the handlers
+
+<DrawnAnnotation text="verifier(" label="Signature and issuer: checked before `validate` sees a claim.\nFully customizable." :geometry="{ label: { x: 0.4108, y: 0.5832, width: 0.6763 }, connector: { type: 'quadratic', start: { x: 0.0687, y: 0.2807 }, control: { x: 0.0635, y: 0.4079 }, end: { x: 0.1091, y: 0.5557 } } }" />
+
+```kotlin{2}
+import com.auth0.jwt.JWT
+import com.auth0.jwt.algorithms.Algorithm
+import io.ktor.server.auth.jwt.jwt
+import io.ktor.server.auth.withRoles
+
+val jwtAuth = jwt<User>("catalogue-jwt") {
+  verifier(JWT.require(Algorithm.HMAC256(secret)).withIssuer(issuer).build())
+  validate { credential ->
+    val name = credential.payload.getClaim("name").asString()
+    val roles = credential.payload.getClaim("roles")
+      .asList(String::class.java).orEmpty()
+    if (name == null) null else User(name, roles.map(Role::valueOf).toSet())
+  }
+}
+
+val roleAuth = jwtAuth.withRoles { user -> user.roles }
+```
+
+---
+
+# A JWT changes the scheme, not the handlers
+
+<DrawnAnnotation text="User(name, roles.map(Role::valueOf).toSet())" label="Claims become the application's `User`" :geometry="{ label: { x: 0.6972, y: 0.5772, width: 0.3681 } }" />
+
+```kotlin{3-8}
+import com.auth0.jwt.JWT
+import com.auth0.jwt.algorithms.Algorithm
+import io.ktor.server.auth.jwt.jwt
+import io.ktor.server.auth.withRoles
+
+val jwtAuth = jwt<User>("catalogue-jwt") {
+  verifier(JWT.require(Algorithm.HMAC256(secret)).withIssuer(issuer).build())
+  validate { credential ->
+    val name = credential.payload.getClaim("name").asString()
+    val roles = credential.payload.getClaim("roles")
+      .asList(String::class.java).orEmpty()
+    if (name == null) null else User(name, roles.map(Role::valueOf).toSet())
+  }
+}
+
+val roleAuth = jwtAuth.withRoles { user -> user.roles }
+```
 
 ---
 

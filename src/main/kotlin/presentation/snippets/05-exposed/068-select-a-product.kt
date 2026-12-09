@@ -7,5 +7,6 @@ import presentation.support.*
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.selectAll
 
-fun query(id: Long) =
-  Products.selectAll().where { Products.id eq id }
+fun query(id: Long): Query =
+  Products.selectAll()
+    .where { Products.id eq id }

@@ -318,28 +318,30 @@ block; a context parameter is not a resource-lifetime guarantee.
 
 # An insert returns the generated key
 
-<DrawnAnnotation text="row[name] = new.name" label="A typed setter: `Column<String>` takes a `String`" :geometry="{ label: { x: 0.7266, y: 0.2992, width: 0.4604 }, connector: { type: 'quadratic', start: { x: 0.3261, y: 0.3141 }, control: { x: 0.4107, y: 0.3361 }, end: { x: 0.4953, y: 0.2985 } } }" />
-<DrawnAnnotation text="[Products.id].value" label="The generated id, as a `Long`" :geometry="{ label: { x: 0.6630, y: 0.5376, width: 0.2722 }, connector: { type: 'quadratic', start: { x: 0.4372, y: 0.5180 }, control: { x: 0.4786, y: 0.5455 }, end: { x: 0.5225, y: 0.5401 } } }" />
+<DrawnAnnotation on="0" text="insert[name] = new.name" label="A typed setter:\n`Column<String>` takes a `String`" :geometry="{ label: { x: 0.6208, y: 0.3682, width: 0.4604 }, connector: { type: 'quadratic', start: { x: 0.3634, y: 0.3561 }, control: { x: 0.4543, y: 0.3407 }, end: { x: 0.5350, y: 0.3465 } } }" />
+<DrawnAnnotation on="1" text="[Products.id].value" label="The generated id, as a `Long`" :geometry="{ label: { x: 0.6015, y: 0.6069, width: 0.2722 }, connector: { type: 'quadratic', start: { x: 0.3657, y: 0.5656 }, control: { x: 0.4001, y: 0.6174 }, end: { x: 0.4576, y: 0.6022 } } }" />
 
 ```kotlin jdbc
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 
-fun create(db: Database, new: NewProduct): Product = transaction(db) {
-  val inserted = Products.insert { row ->
-    row[name] = new.name
-    row[version] = new.version
+context(_: Transaction)
+fun create(new: NewProduct): Product {
+  val row = Products.insert { insert: InsertStatement<Long> -> // [!this Products]
+    insert[name] = new.name
+    insert[version] = new.version
   }
   Product(
-    id = inserted[Products.id].value,
+    id = row[Products.id].value,
     name = new.name
   )
 }
 ```
 
 ```sql
-INSERT INTO products (name) VALUES (?)
+INSERT INTO products (name)
+VALUES (?)
 ```
 
 <!--
@@ -349,13 +351,52 @@ of `1` mirrors it.
 -->
 
 ---
+
+# insertReturning reads the inserted row
+
+<DrawnAnnotation text="[id, name, version]" label="Specify `RETURNING` rows, by default `*`"  :geometry="{ label: { x: 0.6618, y: 0.3940 } }"/>
+
+```kotlin jdbc
+import org.jetbrains.exposed.v1.jdbc.Database
+import org.jetbrains.exposed.v1.jdbc.insertReturning
+import org.jetbrains.exposed.v1.jdbc.transactions.transaction
+
+context(_: Transaction)
+fun create(new: NewProduct): Product {
+  val row = Products.insertReturning([id, name, version]) { insert: InsertStatement<Long> -> // [!this Products]
+    it[name] = new.name
+    it[version] = new.version
+  }.single()
+  Product(
+    id = row[id].value,
+    name = row[name],
+    version = row[version],
+  )
+}
+```
+
+```sql
+INSERT INTO products (name)
+VALUES (?)
+RETURNING id, name, version
+```
+
+<!--
+insertReturning returns all columns by default. single() iterates the
+result and executes the insert inside the transaction. Read the generated
+id and database-default version from the returned row.
+The SQL shown is PostgreSQL; RETURNING support depends on the dialect.
+Reference: https://www.jetbrains.com/help/exposed/dsl-crud-operations.html
+-->
+
+---
 zoom: 0.86
 ---
 
 # A JDBC transaction blocks the thread it runs on
 
-<DrawnAnnotation text="eventLoopGroupProxy-4-1" label="A Netty call-group thread: one per core" color="red" :geometry="{ label: { x: 0.7358, y: 0.6905, width: 0.3236 } }" />
-<DrawnAnnotation text="DefaultDispatcher-worker-9" label="A thread that is allowed to wait" :geometry="{ label: { x: 0.7736, y: 0.6333, width: 0.2618 } }" />
+<DrawnAnnotation text="eventLoopGroupProxy-4-1" label="A Netty call-group thread: one per core" color="red" placement="right" :curve="0" :geometry="{ label: { x: 0.8100, y: 0.8200, width: 0.3000 }, connector: { type: 'quadratic', start: { x: 0.5614, y: 0.8509 }, control: { x: 0.6100, y: 0.8282 }, end: { x: 0.6600, y: 0.8287 } } }" />
+<DrawnAnnotation text="DefaultDispatcher-worker-9" label="A thread that is allowed to wait" placement="right" :curve="0" :geometry="{ label: { x: 0.8100, y: 0.9200, width: 0.3000 }, connector: { type: 'quadratic', start: { x: 0.5946, y: 0.9476 }, control: { x: 0.6387, y: 0.9252 }, end: { x: 0.6834, y: 0.9255 } } }" />
 
 ```kotlin jdbc
 import io.ktor.server.response.respondText
@@ -398,8 +439,8 @@ core count, so the same code has far fewer threads to spend.
 
 > Two handler threads on purpose: `callGroupSize = 2`
 
-<DrawnAnnotation text="exec(&quot;CALL SLEEP(1000)&quot;)" label="One second inside the database" :geometry="{ label: { x: 0.5724, y: 0.4133, width: 0.3083 } }" />
-<DrawnAnnotation text="200 after 1040 ms" label="`/health` touches no database: it waited for a thread" color="red" :geometry="{ label: { x: 0.7011, y: 0.7345, width: 0.4986 } }" />
+<DrawnAnnotation text="exec(&quot;CALL SLEEP(1000)&quot;)" label="One second inside the database" :geometry="{ label: { x: 0.5776, y: 0.4134, width: 0.3083 }, connector: { type: 'quadratic', start: { x: 0.3708, y: 0.4237 }, control: { x: 0.3949, y: 0.4190 }, end: { x: 0.4189, y: 0.4084 } } }" />
+<DrawnAnnotation text="200 after 1040 ms" label="`/health` touches no database: it waited for a thread" color="red" :geometry="{ label: { x: 0.7267, y: 0.7716, width: 0.4986 }, connector: { type: 'quadratic', start: { x: 0.4287, y: 0.7587 }, control: { x: 0.4457, y: 0.7634 }, end: { x: 0.4747, y: 0.7783 } } }" />
 
 ```kotlin jdbc
 import org.jetbrains.exposed.v1.jdbc.Database
@@ -431,44 +472,10 @@ waits behind whom.
 magic-move
 ---
 
-# Suspending is not nonblocking
-
-<DrawnAnnotation text="suspendTransaction(db)" label="Suspending calls are allowed inside; the JDBC call still blocks this thread" :geometry="{ label: { x: 0.7319, y: 0.3217, width: 0.4389 } }" />
-<DrawnAnnotation text="200 after 914 ms" label="Nothing changed for `/health`" color="red" :geometry="{ label: { x: 0.5962, y: 0.6244, width: 0.2889 } }" />
-
-```kotlin jdbc
-import org.jetbrains.exposed.v1.jdbc.Database
-import org.jetbrains.exposed.v1.jdbc.transactions.suspendTransaction
-
-class Reports(private val db: Database) {
-  suspend fun suspending(): String = suspendTransaction(db) {
-    exec("CALL SLEEP(1000)")
-    Thread.currentThread().name
-  }
-}
-```
-```console
-GET /report/suspending  ->  200 OK
-  eventLoopGroupProxy-4-1
-GET /health  ->  200 after 914 ms
-GET /report/suspending  ->  200 OK
-  eventLoopGroupProxy-4-2
-```
-
-<!--
-The `suspend` keyword describes what a function may do, not what the
-driver does. JDBC has no nonblocking mode; the thread is the same Netty
-thread and it is just as stuck.
--->
-
----
-magic-move
----
-
 # A dispatcher sized to the pool takes the wait
 
-<DrawnAnnotation text="withContext(dbContext)" label="The hop: every query pays it, the fast ones included" :geometry="{ label: { x: 0.7076, y: 0.3092, width: 0.4875 } }" />
-<DrawnAnnotation text="200 after 9 ms" label="A slow query or an exhausted pool no longer stalls the rest" :geometry="{ label: { x: 0.6747, y: 0.5143, width: 0.5535 } }" />
+<DrawnAnnotation text="withContext(dbContext)" label="The hop: every query pays it, the fast ones included" :geometry="{ label: { x: 0.7117, y: 0.3491, width: 0.4875 } }" />
+<DrawnAnnotation text="200 after 9 ms" label="A slow query or an exhausted pool no longer stalls the rest" :geometry="{ label: { x: 0.6246, y: 0.6263, width: 0.5535 }, connector: { type: 'quadratic', start: { x: 0.4076, y: 0.6370 }, control: { x: 0.4221, y: 0.6511 }, end: { x: 0.4723, y: 0.6351 } } }" />
 
 ```kotlin jdbc
 import kotlin.coroutines.CoroutineContext
@@ -502,9 +509,9 @@ in the handlers.
 
 ---
 
-# The repository takes the dispatcher as a parameter
+# Service takes the dispatcher as a parameter
 
-<DrawnAnnotation text="private val dbContext: CoroutineContext" label="Which threads wait on the database: decided by whoever constructs this" :geometry="{ label: { x: 0.6933, y: 0.3654, width: 0.3042 } }" />
+<DrawnAnnotation text="private val dbContext: CoroutineContext" label="Which threads wait on the database: decided by whoever constructs this" :geometry="{ label: { x: 0.7172, y: 0.2456, width: 0.3042 }, connector: { type: 'quadratic', start: { x: 0.5170, y: 0.3166 }, control: { x: 0.5500, y: 0.3190 }, end: { x: 0.5933, y: 0.2671 } } }" />
 <DrawnAnnotation text="withContext(dbContext)" label="Every operation, the same policy" :geometry="{ label: { x: 0.8455, y: 0.5424, width: 0.2118 } }" />
 
 ```kotlin jdbc
@@ -520,7 +527,7 @@ interface ProductService {
 }
 
 // Example
-class ExposedProducts(
+class ExposedProductService(
   private val db: Database,
   private val dbContext: CoroutineContext,
 ) : ProductService {
@@ -550,10 +557,8 @@ zoom: 0.9
 
 # Set-up decides which threads wait on the database
 
-<DrawnAnnotation text="maximumPoolSize = poolSize" label="Connections" color="var(--fundamentals-blue)" :geometry="{ label: { x: 0.4647, y: 0.38, width: 0.1181 } }" />
-<DrawnAnnotation text="Dispatchers.IO.limitedParallelism(poolSize)" label="Threads that may wait for one: the same number" color="var(--fundamentals-blue)" :geometry="{ label: { x: 0.7438, y: 0.5801, width: 0.4153 } }" />
-<DrawnAnnotation text="module(ExposedProducts(db, dbContext))" label="The routes and the `.http` file do not change" :geometry="{ label: { x: 0.7322, y: 0.6413, width: 0.3826 } }" />
-<DrawnAnnotation text="pool.close()" />
+<DrawnAnnotation on="0" text="ExposedProducts(db, Dispatchers.IO)" label="Nothing changed. We setup up _main_ dependencies, and pass them" :geometry="{ label: { x: 0.7359, y: 0.4855, width: 0.3826 }, connector: { type: 'quadratic', start: { x: 0.5741, y: 0.6797 }, control: { x: 0.6491, y: 0.6531 }, end: { x: 0.6874, y: 0.5287 } } }" />
+<DrawnAnnotation on="1" text="pool.close()" label="Close database connection pool when server has stopped entirely"  :geometry="{ label: { x: 0.6103, y: 0.8699 } }"/>
 
 ```kotlin
 import com.zaxxer.hikari.HikariConfig
@@ -565,38 +570,45 @@ import kotlinx.coroutines.Dispatchers
 import org.jetbrains.exposed.v1.jdbc.Database
 
 fun main() {
-  val poolSize = 10
+  val config = ApplicationConfig("application.yaml").getAs<Config>()
   val pool = HikariDataSource(HikariConfig().apply {
-    jdbcUrl = "jdbc:postgresql://localhost:5432/catalogue"
-    maximumPoolSize = poolSize
+    jdbcUrl = config.jdbcUrl
+    username = config.username
+    password = config.password
   })
   val db = Database.connect(pool)
-  val dbContext = Dispatchers.IO.limitedParallelism(poolSize)
 
   embeddedServer(Netty, port = 8080) {
-    module(ExposedProducts(db, dbContext))
+    module(ExposedProducts(db, Dispatchers.IO))
     monitor.subscribe(ApplicationStopped) { pool.close() }
   }.start(wait = true)
 }
 ```
 
-<!--
-The pool is the resource-lifecycle example: constructed here, supplied to
-the repository, closed when the application stops. The number of threads
-that may wait on the database is visible next to the number of
-connections. Run the existing requests: same routes, same answers, now
-from PostgreSQL.
--->
+---
+
+# Abstract database interaction
+
+```kotlin
+fun interface Transactor {
+  suspend fun <A> transaction(block: Transaction.() -> A): A
+}
+
+fun Transactor(database: Database, dispatcher: CoroutineContext) =
+  Transactor { block ->
+    withContext(dispatcher) {
+      transaction(database) { block() } 
+    }
+  }
+```
 
 ---
 
 # The same repository on R2DBC
 
-> The table and the DSL are unchanged: the imports and the database type differ
-
 <DrawnAnnotation text="org.jetbrains.exposed.v1.r2dbc" :line="1" color="#06b6d4" />
-<DrawnAnnotation text="R2dbcDatabase" :line="5" label="A reactive driver: no thread waits, no dispatcher parameter" color="#06b6d4" :geometry="{ label: { x: 0.6726, y: 0.7157, width: 0.5576 } }" />
-<DrawnAnnotation text="suspendTransaction(db)" label="Here it does suspend" color="#06b6d4" :geometry="{ label: { x: 0.8476, y: 0.5431, width: 0.2076 } }" />
+<DrawnAnnotation text="R2dbcDatabase" :line="5" label="A reactive driver: no thread waits, no dispatcher parameter" color="#06b6d4" :geometry="{ label: { x: 0.5591, y: 0.5879, width: 0.5576 }, connector: { type: 'quadratic', start: { x: 0.4868, y: 0.4158 }, control: { x: 0.4876, y: 0.4741 }, end: { x: 0.4868, y: 0.5407 } } }" />
+<DrawnAnnotation text="suspendTransaction(db)" color="#06b6d4" :geometry="{ label: { x: 0.8476, y: 0.5431, width: 0.2076 } }" />
 
 ```kotlin show-imports r2dbc
 import org.jetbrains.exposed.v1.r2dbc.R2dbcDatabase
@@ -612,8 +624,13 @@ class R2dbcProducts(private val db: R2dbcDatabase) {
 ```
 
 ```sql
-INSERT INTO products (name) VALUES (?)
+INSERT INTO products (name)
+VALUES (?)
 ```
+
+<v-click at="+1">
+<p color="#FF0000">R2DBC is not always faster than JDBC, JDBC is often faster</p>
+</v-click>
 
 <!--
 One slide, not a demonstration. The wider trade-offs: driver maturity per
@@ -626,8 +643,8 @@ has been compiled, not yet run against the session's database.
 
 # A duplicate name is an exception
 
-<DrawnAnnotation text="sqlState=23505" label="Unique violation: the same code on PostgreSQL and H2" :geometry="{ label: { x: 0.3113, y: 0.7866, width: 0.5194 } }" />
-<DrawnAnnotation text="JdbcSQLIntegrityConstraintViolationException" label="The driver's class: different on every database" color="red" :geometry="{ label: { x: 0.733, y: 0.5131, width: 0.4368 } }" />
+<DrawnAnnotation text="sqlState=23505" label="Unique violation: the same code on PostgreSQL and H2" :geometry="{ label: { x: 0.2253, y: 0.8177, width: 0.5194 } }" />
+<DrawnAnnotation text="JdbcSQLIntegrityConstraintViolationException" label="The driver's class: different on every database" color="red" :geometry="{ label: { x: 0.6686, y: 0.7967, width: 0.4368 } }" />
 
 ```kotlin jdbc
 import org.jetbrains.exposed.v1.exceptions.ExposedSQLException
@@ -660,8 +677,8 @@ is not exceptional for a catalogue: a client will do this every day.
 
 # A known failure is a return type
 
-<DrawnAnnotation text="sealed interface CreateProduct" label="Every outcome the caller has to handle" :geometry="{ label: { x: 0.5925, y: 0.3564, width: 0.3708 } }" />
-<DrawnAnnotation text="NameTaken" label="The constraint, as a value" :geometry="{ label: { x: 0.5195, y: 0.4112, width: 0.2472 } }" />
+<DrawnAnnotation text="sealed interface CreateProduct" label="Every outcome the caller has to handle" :geometry="{ label: { x: 0.7081, y: 0.1957, width: 0.3962 }, connector: { type: 'quadratic', start: { x: 0.3931, y: 0.2173 }, control: { x: 0.4577, y: 0.2265 }, end: { x: 0.5101, y: 0.1972 } } }" />
+<DrawnAnnotation text="NameTaken" label="The constraint, as a value" :geometry="{ label: { x: 0.4584, y: 0.3756, width: 0.2472 } }" />
 
 ```kotlin
 sealed interface CreateProduct {
@@ -684,9 +701,10 @@ Expected outcomes become types; unexpected failures stay exceptions.
 
 # The rollback happens before the value exists
 
-<DrawnAnnotation text="try {" label="Around the whole transaction: it has rolled back before `catch` runs" :geometry="{ label: { x: 0.4889, y: 0.636, width: 0.6333 } }" />
-<DrawnAnnotation text="e.sqlState == UNIQUE_VIOLATION" label="`23505`, not the driver's exception class" :geometry="{ label: { x: 0.7053, y: 0.7018, width: 0.3722 } }" />
-<DrawnAnnotation text="else throw e" label="Everything else is still a failure" color="red" :geometry="{ label: { x: 0.7769, y: 0.4619, width: 0.2924 } }" />
+<DrawnAnnotation on="0" text="try {" label="Around the whole transaction:\nit has rolled back before `catch` runs" :geometry="{ label: { x: 0.6285, y: 0.2597, width: 0.3664 }, connector: { type: 'quadratic', start: { x: 0.1597, y: 0.2647 }, control: { x: 0.2671, y: 0.2237 }, end: { x: 0.4639, y: 0.2386 } } }" />
+<DrawnAnnotation on="0" text="} catch (" />
+<DrawnAnnotation on="1" text="e.sqlState == UNIQUE_VIOLATION" label="`23505`, not the driver's exception class" :geometry="{ label: { x: 0.6978, y: 0.6448, width: 0.4115 }, connector: { type: 'quadratic', start: { x: 0.4219, y: 0.6069 }, control: { x: 0.4572, y: 0.6401 }, end: { x: 0.4977, y: 0.6449 } } }" />
+<DrawnAnnotation on="1" text="else throw e" label="Everything else is still an exception, resilience kicks-in" color="red" :geometry="{ label: { x: 0.3888, y: 0.7465, width: 0.2924 }, connector: { type: 'quadratic', start: { x: 0.1641, y: 0.6594 }, control: { x: 0.1761, y: 0.7429 }, end: { x: 0.2547, y: 0.7398 } } }" />
 
 ```kotlin jdbc
 import kotlin.coroutines.CoroutineContext
@@ -701,10 +719,11 @@ class ExposedProducts(
   private val dbContext: CoroutineContext,
 ) {
   // Example
-  suspend fun create(new: NewProduct) = withContext<CreateProduct>(dbContext) {
+  suspend fun create(new: NewProduct) = withContext(dbContext) {
     try {
       val id = transaction(db) {
-        Products.insert { it[name] = new.name }[Products.id].value
+        val row = Products.insert { it[name] = new.name }
+        row[Products.id].value
       }
       CreateProduct.Created(Product(id, new.name))
     } catch (e: ExposedSQLException) {
@@ -716,7 +735,8 @@ class ExposedProducts(
 ```
 
 ```sql
-INSERT INTO products (name) VALUES (?)
+INSERT INTO products (name)
+VALUES (?)
 ```
 
 <!--
@@ -727,14 +747,12 @@ constraint name from the driver's message, and is not solved here.
 -->
 
 ---
-zoom: 0.85
----
 
 # The route handles every outcome
 
-<DrawnAnnotation text="when (val result = " label="No `else`: a new outcome is a compile error here" :geometry="{ label: { x: 0.5205, y: 0.5646, width: 0.3896 } }" />
-<DrawnAnnotation text="HttpStatusCode.Conflict" />
-<DrawnAnnotation text="409 Conflict" label="The second `POST` of the same name" :geometry="{ label: { x: 0.575, y: 0.6935, width: 0.2944 } }" />
+<DrawnAnnotation on="0" text="when (created)" label="No `else`: a new outcome is a compile error here" :geometry="{ label: { x: 0.7084, y: 0.2985, width: 0.4902 }, connector: { type: 'quadratic', start: { x: 0.2401, y: 0.3626 }, control: { x: 0.3623, y: 0.3775 }, end: { x: 0.4851, y: 0.3329 } } }" />
+<DrawnAnnotation on="1" text="HttpStatusCode.Conflict" />
+<DrawnAnnotation on="1" text="409 Conflict" label="The second `POST` of the same name" :geometry="{ label: { x: 0.7046, y: 0.7539, width: 0.3460 }, connector: { type: 'quadratic', start: { x: 0.4179, y: 0.8746 }, control: { x: 0.5277, y: 0.8761 }, end: { x: 0.5787, y: 0.7869 } } }" />
 
 ```kotlin
 import io.ktor.http.HttpStatusCode
@@ -743,16 +761,15 @@ import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
 
-fun Route.createProduct(products: ProductService) {
-  post("/products") {
-    when (val result = products.create(call.receive<NewProduct>())) {
-      is CreateProduct.Created ->
-        call.respond(HttpStatusCode.Created, result.product) // [!smartcast result]
-      is CreateProduct.NameTaken -> call.respond(
-        HttpStatusCode.Conflict,
-        Problem("Product name taken", "'${result.name}' already exists"), // [!smartcast result]
-      )
-    }
+fun Route.createProduct(products: ProductService) = post("/products") {
+  val new = call.receive<NewProduct>()
+  val created = products.create(new)
+  when (created) {
+    is Created -> call.respond(HttpStatusCode.Created, created.product) // [!smartcast created]
+    is NameTaken -> call.respond(
+      HttpStatusCode.Conflict,
+      Problem("Product name taken", "'${created.name}' already exists"), // [!smartcast created]
+    )
   }
 }
 ```
@@ -774,7 +791,7 @@ nobody planned for, and a database failure it does not recognise stays a
 # The repository is tested against a database
 
 <DrawnAnnotation text="testDatabase()" label="A real schema with the real constraint" :geometry="{ label: { x: 0.7698, y: 0.4045, width: 0.3632 } }" />
-<DrawnAnnotation text="CreateProduct.NameTaken(&quot;Keyboard&quot;)" label="The outcome is a value: `assertEquals` is enough" :geometry="{ label: { x: 0.7198, y: 0.6399, width: 0.4632 } }" />
+<DrawnAnnotation text="CreateProduct.NameTaken(&quot;Keyboard&quot;)" label="The outcome is a value: `assertEquals` is enough" :geometry="{ label: { x: 0.6941, y: 0.6661, width: 0.4977 } }" />
 
 ```kotlin
 import kotlin.test.Test
@@ -807,7 +824,7 @@ not to this test.
 
 # Query, transaction, constraint: all in view
 
-- `object Products : LongIdTable` → the schema, in Kotlin; migrations deploy it
+- `object Products : LongIdTable` → the Kotlin schema; migrations deploy it
 - `transaction(db) { }` → the boundary is a block
 - `withContext(dbContext)` → who waits, decided in set-up
 - `sealed interface CreateProduct` → the expected failure, in the signature
@@ -815,3 +832,7 @@ not to this test.
 > **Suspending does not make JDBC nonblocking.**
 >
 > A dispatcher sized to the pool decides which threads wait.
+
+> R2DBC is not always faster because it suspends
+> 
+> 'It depends'

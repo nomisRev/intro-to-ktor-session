@@ -8,6 +8,7 @@ import org.jetbrains.exposed.v1.core.Table
 
 object Products : Table("products") {
   val id = long("id").autoIncrement()
-  val name = varchar("name", 100)
   override val primaryKey = PrimaryKey(id)
+  
+  val name = varchar("name", 100)
 }

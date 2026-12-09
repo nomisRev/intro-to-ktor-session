@@ -7,6 +7,6 @@ import presentation.support.*
 import org.jetbrains.exposed.v1.core.dao.id.LongIdTable
 
 object Products : LongIdTable("products") {
-  val name = varchar("name", 100).uniqueIndex()
-  val version = integer("version").default(1)
+  val name: Column<String> = varchar("name", 100).uniqueIndex()
+  val version: Column<Int> = integer("version").default(1)
 }

@@ -4,18 +4,16 @@
 package presentation.snippets.s05exposed.slide74
 
 import presentation.support.*
-import org.jetbrains.exposed.v1.jdbc.Database
+import org.jetbrains.exposed.v1.core.Transaction
 import org.jetbrains.exposed.v1.jdbc.insert
-import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 
 context(_: Transaction)
 fun create(new: NewProduct): Product {
-  val row = Products.insert { insert: InsertStatement<Long> ->
+  val row = Products.insert { insert ->
     insert[name] = new.name
-    insert[version] = new.version
   }
-  Product(
+  return Product(
     id = row[Products.id].value,
-    name = new.name
+    name = new.name,
   )
 }

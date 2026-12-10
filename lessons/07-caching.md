@@ -6,7 +6,7 @@ kodee: wave
 
 <!-- @formatter:off -->
 
-<div class="lesson-number">Part 7</div>
+<div class="lesson-number">Part 6</div>
 
 # Conditional requests
 
@@ -21,7 +21,7 @@ kodee: wave
 
 ```kotlin
 import io.ktor.http.CacheControl
-import io.ktor.http.HttpStatusCode.Companion.NotFound
+import io.ktor.http.HttpStatusCode
 import io.ktor.server.response.cacheControl
 import io.ktor.server.response.etag
 import io.ktor.server.response.respond
@@ -98,7 +98,9 @@ when the client already has that version.
 <DrawnAnnotation text="repository queries so far: 2" label="One `200`, one `304`, two queries" :geometry="{ label: { x: 0.3175, y: 0.9277, width: 0.3042 } }" />
 
 ```kotlin
-import io.ktor.http.HttpStatusCode.Companion.NotFound
+import io.ktor.http.CacheControl
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.response.cacheControl
 import io.ktor.server.response.etag
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
@@ -206,7 +208,7 @@ fun rename(db: Database, id: Long, name: String, expected: Int) =
 ```
 
 ```sql
-UPDATE products SET "name" = ?, version = ?
+UPDATE products SET name = ?, version = ?
 WHERE (products.id = ?) AND (products.version = ?)
 ```
 
@@ -223,7 +225,7 @@ overwritten product.
 # A version mismatch is a `412`
 
 <DrawnAnnotation text="HttpHeaders.IfMatch" label="The version the client last saw" :geometry="{ label: { x: 0.8330, y: 0.3705, width: 0.2368 }, connector: { type: 'quadratic', start: { x: 0.6672, y: 0.3228 }, control: { x: 0.6905, y: 0.3371 }, end: { x: 0.7466, y: 0.3488 } } }" />
-<DrawnAnnotation text="412 Precondition Failed" label="Stale `&quot;v1&quot;`: the row is untouched" :geometry="{ label: { x: 0.7508, y: 0.6605, width: 0.4051 }, connector: { type: 'quadratic', start: { x: 0.5498, y: 0.6629 }, control: { x: 0.5691, y: 0.6712 }, end: { x: 0.5851, y: 0.6629 } } }" />
+<DrawnAnnotation text="412 Precondition Failed" label="Stale `&quot;v1&quot;`: the row is untouched" :geometry="{ label: { x: 0.7508, y: 0.7075, width: 0.4051 }, connector: { type: 'quadratic', start: { x: 0.5498, y: 0.7099 }, control: { x: 0.5691, y: 0.7182 }, end: { x: 0.5851, y: 0.7099 } } }" />
 
 ```kotlin
 import io.ktor.http.HttpHeaders
@@ -237,7 +239,8 @@ import io.ktor.server.util.getValue
 
 fun Route.renameProduct(products: ProductService) = put("/products/{id}") {
   val id: Long by call.pathParameters
-  val version = call.request.headers[HttpHeaders.IfMatch]?.toVersion() ?: return@put call.respond(HttpStatusCode.PreconditionRequired)
+  val version = call.request.headers[HttpHeaders.IfMatch]?.toVersion()
+    ?: return@put call.respond(PreconditionRequired)
   val new = call.receive<NewProduct>()
   when (val result = products.rename(id, new.name, version)) {
     is UpdateProduct.Updated -> call.respond(result.product)
@@ -304,7 +307,7 @@ installed, because the plugin is what reads it.
 
 ---
 
-# Other production headers have other homes
+# Other production concerns have other homes
 
 | Concern | Where it lives |
 | --- | --- |

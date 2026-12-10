@@ -32,5 +32,5 @@ suspend fun main() {
 
     Json.decodeFromString<NewProduct>("""{"name":"Tea","extra":42}""")
 
-    // NewProduct(name=Tea) — without the annotation: SerializationException
+    // NewProduct(name=Tea), without the annotation: SerializationException
 }

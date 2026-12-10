@@ -16,10 +16,10 @@ fun Application.productRoutes(products: ProductService) =
   routing {
     get("/products/{id}") {
       val id: Long by call.pathParameters
-      
+
       val product = products.find(id)
-      
+
       if (product == null) call.respond(HttpStatusCode.NotFound)
       else call.respondText(product.name)
     }
-}
+  }

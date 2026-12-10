@@ -12,7 +12,7 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.route
 
-fun Route.catalogue() = routing { [!this Routing]
+fun Route.catalogue() = route("/public") {
   install(CORS) {
     allowHost("shop.example", schemes = listOf("https"))
     allowMethod(HttpMethod.Put)

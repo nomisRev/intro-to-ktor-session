@@ -6,7 +6,7 @@ kodee: wave
 
 <!-- @formatter:off -->
 
-<div class="lesson-number">Part 8</div>
+<div class="lesson-number">Part 7</div>
 
 # The whole application
 
@@ -26,11 +26,11 @@ zoom: 0.88
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
-import io.ktor.server.application.createRouteScopedPlugin
 import io.ktor.server.application.install
 import io.ktor.server.auth.authenticateWith
 import io.ktor.server.auth.principal
 import io.ktor.server.plugins.conditionalheaders.ConditionalHeaders
+import io.ktor.server.plugins.cors.routing.CORS
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.requestvalidation.RequestValidation
 import io.ktor.server.plugins.requestvalidation.RequestValidationException
@@ -42,14 +42,12 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 
-val ServerTiming = createRouteScopedPlugin("ServerTiming") { }
-
 fun Route.createProduct(products: ProductService) {}
 fun Route.renameProduct(products: ProductService) {}
 
 fun Route.publicRoutes() {
   route("/public") {
-    install(ServerTiming)
+    install(CORS) { allowHost("shop.example", schemes = listOf("https")) }
     get("/info") { call.respond(Info("catalogue")) }
   }
 }
@@ -82,7 +80,7 @@ fun Application.module(products: ProductService) {
     authenticateWith(bearerAuth) {
       get("/me") { call.respond(Me(call.principal.name)) }
     }
-    publicRoutes() // route("/public") { install(ServerTiming) }
+    publicRoutes() // route("/public") { install(CORS) }
   }
 }
 ```
@@ -105,8 +103,8 @@ class: "[&_table]:text-[1.4rem]"
 | Bearer token | `authenticateWith`, roles | `401`, `403` |
 | JSON body | `ContentNegotiation` | `400`, `415` |
 | Blank name | `RequestValidation`, `StatusPages` | `422` |
-| `If-Match` | `UPDATE … WHERE version = ?` | `412` |
-| Name taken, stale version | A sealed result, an exhaustive `when` | `409`, `412` |
+| Missing `If-Match` | The handler's own policy | `428` |
+| Stale `If-Match` | `UPDATE … WHERE version = ?`, a sealed result | `412` |
 | Anything unplanned | `StatusPages`, or Ktor's default | `500` |
 
 <!--
@@ -131,7 +129,7 @@ class: table-slide
 <!--
 In-process tests are fast and cover the application as a function from
 request to response. They are not a test of the engine or of
-PostgreSQL. The repository test from part 5 runs against the real
+PostgreSQL. The repository test from part 4 runs against the real
 database in CI for exactly that reason.
 -->
 

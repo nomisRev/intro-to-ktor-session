@@ -128,7 +128,8 @@ Two transformations of the response and they are not peers: one turns a
 Kotlin object into content, the other encodes content for the wire.
 `Compression` hooks the content-encoding phase of the send pipeline, so
 swapping the two `install` lines changes nothing. The trace proves that
-in a few slides.
+in a few slides. A single product is far below 200 bytes and is sent
+uncompressed; the trace lowers the threshold to make the stage visible.
 -->
 
 ---
@@ -149,9 +150,9 @@ fun Application.module(products: ProductService) {
 ```
 
 <!--
-Cross-cutting behaviour that leaves route code untouched: inspect the
-actual response headers in the `.http` run. Spring Security would add
-this particular header for you; here it is one visible line.
+Installed without a block, the plugin adds `Date` and `Server` to every
+response. No route changed: inspect the actual response headers in the
+`.http` run.
 -->
 
 ---
@@ -187,7 +188,7 @@ this particular header for you; here it is one visible line.
 
 <DrawnAnnotation text="allowHost(&quot;shop.example&quot;, schemes = listOf(&quot;https&quot;))" />
 <DrawnAnnotation text="allowMethod(HttpMethod.Put)" label="Adds PUT in addition to default GET, HEAD & POST" :geometry="{ label: { x: 0.6438, y: 0.3983 }, connector: { type: 'quadratic', start: { x: 0.2592, y: 0.3702 }, control: { x: 0.3113, y: 0.4095 }, end: { x: 0.3962, y: 0.3983 } } }"/>
-<DrawnAnnotation text="OPTIONS /public/info" label="No `OPTIONS` handler anywhere: the plugin responds" :geometry="{ label: { x: 0.7379, y: 0.5638, width: 0.4882 }, connector: { type: 'quadratic', start: { x: 0.2835, y: 0.5896 }, control: { x: 0.5132, y: 0.6101 }, end: { x: 0.6236, y: 0.5664 } } }" />
+<DrawnAnnotation text="OPTIONS /public/info" label="No `OPTIONS` handler anywhere: the plugin responds" :geometry="{ label: { x: 0.6979, y: 0.5638, width: 0.4882 }, connector: { type: 'quadratic', start: { x: 0.2835, y: 0.5896 }, control: { x: 0.5132, y: 0.6101 }, end: { x: 0.5836, y: 0.5664 } } }" />
 
 ```kotlin
 import io.ktor.http.HttpMethod
@@ -198,7 +199,7 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.route
 
-fun Route.catalogue() = routing { [!this Routing]
+fun Route.catalogue() = route("/public") { // [!this Route]
   install(CORS) { // [!this CORSConfig]
     allowHost("shop.example", schemes = listOf("https"))
     allowMethod(HttpMethod.Put)
@@ -215,27 +216,35 @@ GET /public/info  ->  200 OK
   public
 ```
 
+<!--
+Run of `Demo3Kt`: a preflight from `https://shop.example`, then a plain
+`GET` without an `Origin` header. The second one succeeds, which is the
+point: CORS is a browser access policy, not authentication. The same
+preflight outside `/public` is a `405`. Import the plugin from
+`io.ktor.server.plugins.cors.routing`.
+-->
+
 ---
 
 # `CallId` and `CallLogging` share per-call state
 
 <DrawnAnnotation on="0" text="header(HttpHeaders.XRequestId)" label="Reuse the caller's id, and echo it back" :geometry="{ label: { x: 0.6961, y: 0.3022, width: 0.4641 }, connector: { type: 'quadratic', start: { x: 0.4373, y: 0.3144 }, control: { x: 0.4737, y: 0.3207 }, end: { x: 0.5095, y: 0.3046 } } }" />
-<DrawnAnnotation on="0" text="generate(length = 64)" label="Otherwise generate a new one one" :geometry="{ label: { x: 0.5742, y: 0.3765, width: 0.4052 }, connector: { type: 'quadratic', start: { x: 0.3372, y: 0.3569 }, control: { x: 0.3637, y: 0.3834 }, end: { x: 0.4017, y: 0.3786 } } }" />
-<DrawnAnnotation text="mdc(&quot;call-id&quot;) { it.callId }" label="Lift `CallId` into `MDC" :geometry="{ label: { x: 0.5517, y: 0.5351, width: 0.3542 }, connector: { type: 'quadratic', start: { x: 0.3821, y: 0.5196 }, control: { x: 0.4085, y: 0.5447 }, end: { x: 0.4383, y: 0.5364 } } }" />
+<DrawnAnnotation on="0" text="generate(length = 12)" label="Otherwise generate a new one" :geometry="{ label: { x: 0.5742, y: 0.3765, width: 0.4052 }, connector: { type: 'quadratic', start: { x: 0.3372, y: 0.3569 }, control: { x: 0.3637, y: 0.3834 }, end: { x: 0.4017, y: 0.3786 } } }" />
+<DrawnAnnotation text="mdc(&quot;call-id&quot;) { it.callId }" label="Lift the call id into the `MDC`" :geometry="{ label: { x: 0.5517, y: 0.5351, width: 0.3542 }, connector: { type: 'quadratic', start: { x: 0.3821, y: 0.5196 }, control: { x: 0.4085, y: 0.5447 }, end: { x: 0.4383, y: 0.5364 } } }" />
 
 ```kotlin
 import io.ktor.http.HttpHeaders
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.plugins.callid.CallId
-import io.ktor.server.plugins.callid.callIdMdc
+import io.ktor.server.plugins.callid.callId
 import io.ktor.server.plugins.callid.generate
 import io.ktor.server.plugins.calllogging.CallLogging
 
 fun Application.module(products: ProductService) {
   install(CallId) { // [!this CallIdConfig]
     header(HttpHeaders.XRequestId)
-    generate(length = 64)
+    generate(length = 12)
   }
   install(CallLogging) { // [!this CallLoggingConfig]
     mdc("call-id") { it.callId }
@@ -260,7 +269,7 @@ call's attributes, where the logging plugin finds it. `%X{call-id}` in
 # A ten-line plugin prints every hook
 
 <DrawnAnnotation on="0" text="body::class.simpleName" :line="5" label="What the body is, at this stage" :geometry="{ label: { x: 0.8031, y: 0.3282, width: 0.2965 } }" />
-<DrawnAnnotation on="1" text="on(ResponseBodyReadyForSend)" label="`on(Hook)`\ncustom plugins hooks" :geometry="{ label: { x: 0.8452, y: 0.5296, width: 0.2481 }, connector: { type: 'quadratic', start: { x: 0.3937, y: 0.5038 }, control: { x: 0.7871, y: 0.4954 }, end: { x: 0.7935, y: 0.5232 } } }" />
+<DrawnAnnotation on="1" text="on(ResponseBodyReadyForSend)" label="`on(Hook)`:\nevery other hook" :geometry="{ label: { x: 0.8452, y: 0.5296, width: 0.2481 }, connector: { type: 'quadratic', start: { x: 0.3937, y: 0.5038 }, control: { x: 0.7871, y: 0.4954 }, end: { x: 0.7935, y: 0.5232 } } }" />
 
 ```kotlin
 import io.ktor.server.application.createApplicationPlugin
@@ -323,13 +332,15 @@ fun Application.module(products: ProductService) {
 
 <!--
 The four plugins are configured as on the previous slides; the blocks are
-left out here. Then one `POST /products` with valid JSON, one with a
-blank name, one with malformed JSON.
+left out here. One difference in the run: `Compression` uses
+`minimumSize(1)`, otherwise this small body would not be compressed at
+all. Then one `POST /products` with valid JSON, one with a blank name,
+one with malformed JSON.
 -->
 
 ---
 
-# Installation order decides within one hook
+# Installation order decides within a hook, not across hooks
 
 <DrawnAnnotation text="SourceByteReadChannel" on="0" label="`first` sees request bytes" :geometry="{ label: { x: 0.7919, y: 0.3470, width: 0.2535 }, connector: { type: 'quadratic', start: { x: 0.6504, y: 0.3567 }, control: { x: 0.6558, y: 0.3361 }, end: { x: 0.6678, y: 0.3445 } } }" />
 <DrawnAnnotation text="NewProduct" on="0" :line="5" label="`last` sees the DTO: `ContentNegotiation` ran in between" :geometry="{ label: { x: 0.7176, y: 0.4250, width: 0.3528 }, connector: { type: 'quadratic', start: { x: 0.5268, y: 0.4099 }, control: { x: 0.5395, y: 0.4337 }, end: { x: 0.6212, y: 0.4139 } } }" />
@@ -359,10 +370,13 @@ they were installed, so the two instances bracket `ContentNegotiation`:
 bytes before, object after; object before, text after. Note the receive
 hooks run when the handler calls `receive`, not before the handler.
 
-The same output. `ResponseBodyReadyForSend` comes after the
-content-encoding phase, whoever was installed first. Installation order
-alone is not a sufficient model: find the hook a plugin registers, then
-ask about order.
+Last click: `ResponseBodyReadyForSend` comes after the content-encoding
+phase, whoever was installed first. Installation order alone is not a
+sufficient model: find the hook a plugin registers, then ask about order.
+
+`ResponseSent` appears in reverse because that hook runs its handler after
+`proceed()` returns: the interceptors nest, and the innermost finishes
+first.
 -->
 
 ---
@@ -441,3 +455,10 @@ validation failure, register `exception<BadRequestException>` in
 <style>
 .slidev-layout table { font-size: 1.35rem; }
 </style>
+
+<!--
+The table to keep: when two plugins seem to run in the wrong order, look
+up the hook each one registers before looking at the `install` lines.
+
+Five-minute break.
+-->

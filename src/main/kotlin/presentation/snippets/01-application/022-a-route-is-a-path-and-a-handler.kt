@@ -12,14 +12,16 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
 import io.ktor.server.util.getValue
 
-fun Application.module(products: ProductService) = routing {
+fun Application.productRoutes(products: ProductService) =
+  routing {
     get("/products/{id}") {
       val id: Long by call.pathParameters
       val full: Boolean? by call.queryParameters
-      
-      val product = products.find(id, full ?: false)
-      
+
+      val product = products.find(id)
+
       if (product == null) call.respond(HttpStatusCode.NotFound)
+      else if (full == true) call.respondText("$product")
       else call.respondText(product.name)
     }
   }

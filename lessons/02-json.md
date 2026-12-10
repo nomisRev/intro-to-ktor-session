@@ -20,6 +20,7 @@ kodee: wave
 <DrawnAnnotation text="ContentType.Application.Json" label="The handler names the representation itself" :geometry="{ label: { x: 0.6516, y: 0.7327, width: 0.4181 }, connector: { type: 'quadratic', start: { x: 0.4366, y: 0.6461 }, control: { x: 0.4498, y: 0.7127 }, end: { x: 0.5444, y: 0.7386 } } }" />
 
 ```kotlin
+import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
 import io.ktor.server.response.respond
@@ -27,6 +28,7 @@ import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
 import io.ktor.server.util.getValue
+import kotlinx.serialization.json.Json
 
 fun Application.module(products: ProductService) = routing { // [!this Routing]
   get("/products/{id}") { // [!this RoutingContext]
@@ -55,12 +57,12 @@ magic-move
 
 # The second route repeats it
 
-<DrawnAnnotation text="call.respondText(Json.encodeToString(product), ContentType.Application." :line="6" color="red" />
-<DrawnAnnotation text="call.respondText(Json.encodeToString(product), ContentType.Application" :line="11" label="The same two decisions, written again in every handler" color="red" :geometry="{ label: { x: 0.4152, y: 0.8669, width: 0.5188 } }" />
+<DrawnAnnotation text="Json.encodeToString(product), ContentType.Application.Json" :line="7" color="red" />
+<DrawnAnnotation text="Json.encodeToString(product), ContentType.Application.Json" :line="14" label="The same two decisions,\nwritten again in every handler" color="red" :connect="false" :geometry="{ label: { x: 0.7300, y: 0.5900, width: 0.4200 } }" />
 
 ```kotlin
 import io.ktor.http.ContentType
-import io.ktor.http.HttpStatusCode.Companion.NotFound
+import io.ktor.http.HttpStatusCode
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
@@ -73,12 +75,16 @@ fun Route.productRoutes(products: ProductService) {
     val id: Long by call.pathParameters
     val product = products.find(id)
     if (product == null) call.respond(HttpStatusCode.NotFound)
-    else call.respondText(Json.encodeToString(product), ContentType.Application.Json) // [!smartcast product]
+    else call.respondText(
+      Json.encodeToString(product), ContentType.Application.Json, // [!smartcast product]
+    )
   }
   get("/products/featured") {
     val product = products.find(FEATURED)
     if (product == null) call.respond(HttpStatusCode.NotFound)
-    else call.respondText(Json.encodeToString(product), ContentType.Application.Json) // [!smartcast product]
+    else call.respondText(
+      Json.encodeToString(product), ContentType.Application.Json, // [!smartcast product]
+    )
   }
 }
 ```
@@ -86,29 +92,29 @@ fun Route.productRoutes(products: ProductService) {
 <!--
 Two routes, the same line twice. In Spring this line never appears: an
 `HttpMessageConverter` runs after the controller returns. The next slide
-builds the smallest thing that plays that role here.
+installs the plugin that plays that role here; the slides after it open
+the plugin up.
 -->
 
 ---
 magic-move
 ---
 
-# Install ContentNegotiation
-
+# Install `ContentNegotiation`
 
 ```kotlin
-import io.ktor.http.ContentType
-import io.ktor.http.HttpStatusCode.Companion.NotFound
+import io.ktor.http.HttpStatusCode
+import io.ktor.serialization.kotlinx.json.json
+import io.ktor.server.application.install
+import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.response.respond
-import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.util.getValue
-import kotlinx.serialization.json.Json
 
 fun Route.productRoutes(products: ProductService) {
   install(ContentNegotiation) { json() } // [!this ContentNegotiationConfig]
-  
+
   get("/products/{id}") {
     val id: Long by call.pathParameters
     val product = products.find(id)
@@ -123,15 +129,21 @@ fun Route.productRoutes(products: ProductService) {
 }
 ```
 
+<!--
+Both handlers are back to `call.respond(product)`. The conversion did not
+disappear: it moved into something that runs for every route below the
+`install`. What that something is made of is the next question.
+-->
+
 ---
 
-# Plug-ins refine the _pipeline_
+# Plugins refine the _pipeline_
 
 <KtorPipeline style="position: absolute; top: 50%; left: 0; right: 0; margin: 0 auto; transform: translateY(-50%);" />
 
 ---
 
-# A plugin can transform the response
+# A plugin is a name, a configuration and a body
 
 <DrawnAnnotation text="createRouteScopedPlugin(" label="A plugin that can be installed on a per-`Route` basis" :geometry="{ label: { x: 0.7891, y: 0.4351, width: 0.3771 }, connector: { type: 'quadratic', start: { x: 0.5763, y: 0.4202 }, control: { x: 0.6080, y: 0.4617 }, end: { x: 0.6743, y: 0.4505 } } }" />
 
@@ -156,7 +168,7 @@ val ContentNegotiation = createRouteScopedPlugin(
 magic-move
 ---
 
-# A plugin can transform the response
+# A plugin is a name, a configuration and a body
 
 <DrawnAnnotation text="json()" />
 <DrawnAnnotation text="contentType" label="`ContentType.Application.Json`"  :geometry="{ label: { x: 0.2684, y: 0.5225 } }"/>
@@ -167,13 +179,13 @@ magic-move
   on="1"
 />
 
-```kotlin
+```kotlin no-compile
 import io.ktor.http.ContentType
 import io.ktor.serialization.ContentConverter
 import io.ktor.server.application.createRouteScopedPlugin
 
 fun Routing.example() {
-  install(ContentNegotiation) { json() } // [!this ContentNegotiationConfig]  
+  install(ContentNegotiation) { json() } // [!this ContentNegotiationConfig]
 }
 
 class ContentNegotiationConfig {
@@ -189,16 +201,15 @@ val ContentNegotiation = createRouteScopedPlugin(
 ```
 
 ---
+magic-move
+---
 
 # A plugin can transform the response
 
 <DrawnAnnotation text="onCallRespond" label="Runs for every `call.respond`, after the handler" :geometry="{ label: { x: 0.5052, y: 0.4716, width: 0.4507 } }" />
 
-```kotlin
-import io.ktor.http.ContentType
-import io.ktor.http.content.TextContent
-import io.ktor.server.application.createRoutePlugin
-import kotlinx.serialization.json.Json
+```kotlin no-compile
+import io.ktor.server.application.createRouteScopedPlugin
 
 val ContentNegotiation = createRouteScopedPlugin(
   "ContentNegotiation",
@@ -211,14 +222,13 @@ val ContentNegotiation = createRouteScopedPlugin(
 ```
 
 ---
+magic-move
+---
 
 # A plugin can transform the response
 
-```kotlin
-import io.ktor.http.ContentType
-import io.ktor.http.content.TextContent
-import io.ktor.server.application.createRoutePlugin
-import kotlinx.serialization.json.Json
+```kotlin no-compile
+import io.ktor.server.application.createRouteScopedPlugin
 
 val ContentNegotiation = createRouteScopedPlugin(
   "ContentNegotiation",
@@ -233,18 +243,17 @@ val ContentNegotiation = createRouteScopedPlugin(
 ```
 
 ---
+magic-move
+---
 
 # A plugin can transform the response
 
 <DrawnAnnotation text="findAcceptHeaders" label="Discover _acceptable_ response `ContentType`" on="0" :geometry="{ label: { x: 0.8051, y: 0.4547, width: 0.3695 }, connector: { type: 'quadratic', start: { x: 0.5840, y: 0.5064 }, control: { x: 0.6415, y: 0.5055 }, end: { x: 0.6973, y: 0.4546 } } }"/>
-<DrawnAnnotation text="pluginConfig.findConvertor(acceptHeader)" label="Find possible converter (by quality)" on="1" :geometry="{ label: { x: 0.7595, y: 0.6172 } }"/>
+<DrawnAnnotation text="pluginConfig.findConverter(acceptHeader)" label="Find possible converter (by quality)" on="1" :geometry="{ label: { x: 0.7595, y: 0.6172 } }"/>
 <DrawnAnnotation text="converter.serialize" label="Serialize and return" on="2" :geometry="{ label: { x: 0.8305, y: 0.6835 }, connector: { type: 'quadratic', start: { x: 0.4865, y: 0.6435 }, control: { x: 0.6269, y: 0.6213 }, end: { x: 0.7293, y: 0.6780 } } }"/>
 
-```kotlin
-import io.ktor.http.ContentType
-import io.ktor.http.content.TextContent
-import io.ktor.server.application.createRoutePlugin
-import kotlinx.serialization.json.Json
+```kotlin no-compile
+import io.ktor.server.application.createRouteScopedPlugin
 
 val ContentNegotiation = createRouteScopedPlugin(
   "ContentNegotiation",
@@ -253,9 +262,9 @@ val ContentNegotiation = createRouteScopedPlugin(
   onCallRespond { call -> // [!this OnCallRespondContext<ContentNegotiationConfig>]
     transformBody { body: Any ->
       val acceptHeader = call.findAcceptHeaders()
-      val convertor = pluginConfig.findConvertor(acceptHeader)
-      
-      val result = converter.serialize(
+      val converter = pluginConfig.findConverter(acceptHeader)
+
+      converter.serialize(
         contentType = acceptHeader.toContentType(),
         charset = acceptCharSetHeader(),
         typeInfo = responseType,
@@ -267,14 +276,13 @@ val ContentNegotiation = createRouteScopedPlugin(
 ```
 
 ---
+magic-move
+---
 
-# A plugin can transform the response
+# `ContentNegotiation` converts in both directions
 
-```kotlin
-import io.ktor.http.ContentType
-import io.ktor.http.content.TextContent
-import io.ktor.server.application.createRoutePlugin
-import kotlinx.serialization.json.Json
+```kotlin no-compile
+import io.ktor.server.application.createRouteScopedPlugin
 
 val ContentNegotiation = createRouteScopedPlugin(
   "ContentNegotiation",
@@ -285,36 +293,49 @@ val ContentNegotiation = createRouteScopedPlugin(
 }
 ```
 
+<!--
+A sketch, simplified from the plugin's source: the names of the two
+functions are the real ones. Receiving is the mirror image, registered
+with `onCallReceive`, and selects the converter by `Content-Type` instead
+of `Accept`.
+-->
+
 ---
 
-# Plug-ins refine the _pipeline_
+# Plugins refine the _pipeline_
 
 <KtorPipeline plugin="ContentNegotiation" expand-plugin incoming="convertRequestBody" outgoing="convertResponseBody" style="position: absolute; top: 55%; left: 0; right: 0; margin: 0 auto; transform: translateY(-50%);" />
 
 ---
 
-# The handler responds with the object
+# The handler receives and responds with objects
 
 <DrawnAnnotation text="call.receive()" on="0" label="Goes through `ContentNegotiation`'s `convertRequestBody`" :geometry="{ label: { x: 0.7167, y: 0.4058, width: 0.3713 } }" />
-<DrawnAnnotation text="call.respond(result)" on="1" label="No `Json`, no content type: the handler returns a value" :geometry="{ label: { x: 0.5117, y: 0.5622, width: 0.5090 }, connector: { type: 'quadratic', start: { x: 0.3494, y: 0.5539 }, control: { x: 0.3624, y: 0.5592 }, end: { x: 0.3754, y: 0.5539 } } }" />
+<DrawnAnnotation text="call.respond(product)" on="1" label="No `Json`, no content type: the handler returns a value" :geometry="{ label: { x: 0.6700, y: 0.5250, width: 0.5090 } }" />
 
 ```kotlin
-import io.ktor.http.HttpStatusCode.Companion.NotFound
+import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
+import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.request.receive
 import io.ktor.server.response.respond
-import io.ktor.server.routing.get
+import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
-import io.ktor.server.util.getValue
 
-fun Application.module(products: ProductService) {
+interface Catalogue {
+  suspend fun insert(new: NewProduct): Product
+}
+
+// Example
+fun Application.module(products: Catalogue) {
   install(ContentNegotiation) { json() } // [!this ContentNegotiationConfig]
-  
+
   routing {
-    post("/products/") {
-      val product: CreateProduct = call.receive()
-      val result: NewProduct = products.insert(product)
-      call.respond(result)
+    post("/products") {
+      val new: NewProduct = call.receive()
+      val product: Product = products.insert(new)
+      call.respond(product)
     }
   }
 }
@@ -643,7 +664,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonIgnoreUnknownKeys
 
 @OptIn(ExperimentalSerializationApi::class)
-//Example
+// Example
 @Serializable
 @JsonIgnoreUnknownKeys
 data class NewProduct(@Required val name: String = "Coffee")
@@ -655,7 +676,7 @@ Json.decodeFromString<NewProduct>("""{"name":null}""")
 Json.decodeFromString<NewProduct>("""{"name":"Tea"}""")
 // NewProduct(name=Tea)
 Json.decodeFromString<NewProduct>("""{"name":"Tea","extra":42}""")
-// NewProduct(name=Tea) — without the annotation: SerializationException
+// NewProduct(name=Tea), without the annotation: SerializationException
 ```
 
 Extra fields are ignored for this class. Required fields and nullability still apply.
@@ -672,10 +693,10 @@ Source: https://kotlinlang.org/api/kotlinx.serialization/kotlinx-serialization-j
 
 # Ktor's JSON defaults
 
-<DrawnAnnotation text="encodeDefaults" on="0" label="Always puts default values into json value"  :geometry="{ label: { x: 0.6894, y: 0.3071 }, connector: { type: 'quadratic', start: { x: 0.2819, y: 0.3626 }, control: { x: 0.3825, y: 0.3747 }, end: { x: 0.4820, y: 0.3282 } } }"/>
+<DrawnAnnotation text="encodeDefaults" on="0" label="Properties at their default value are still written"  :geometry="{ label: { x: 0.6894, y: 0.3071 }, connector: { type: 'quadratic', start: { x: 0.2819, y: 0.3626 }, control: { x: 0.3825, y: 0.3747 }, end: { x: 0.4820, y: 0.3282 } } }"/>
 <DrawnAnnotation text="explicitNulls" on="1" label="Explicitly send `null` in the json,\nif `false` nulls are omitted"  :geometry="{ label: { x: 0.6571, y: 0.3680, width: 0.5177 }, connector: { type: 'quadratic', start: { x: 0.2728, y: 0.4073 }, control: { x: 0.3347, y: 0.4102 }, end: { x: 0.5114, y: 0.3746 } } }"/>
-<DrawnAnnotation text="ignoreUnknownKeys" on="2" label="Allows unknown keys to be ignored instead of failing serialization" />
-<DrawnAnnotation text="isLenient" on="3" label="Allows unquoted keys and string values"  :geometry="{ label: { x: 0.3469, y: 0.7503 } }"/>
+<DrawnAnnotation text="ignoreUnknownKeys" on="2" label="An unknown key fails decoding; `true` ignores it" />
+<DrawnAnnotation text="isLenient" on="3" label="Accepts unquoted keys and string values"  :geometry="{ label: { x: 0.3469, y: 0.7503 } }"/>
 
 ```kotlin
 import io.ktor.serialization.kotlinx.json.json
@@ -690,11 +711,20 @@ fun Application.configureJson() {
       encodeDefaults = true
       explicitNulls = true
       ignoreUnknownKeys = false
-      isLenient = false
+      isLenient = true
     })
   }
 }
 ```
+
+<!--
+What `json()` uses when it is called without an argument. `encodeDefaults`
+and `isLenient` are Ktor's choices and differ from a bare `Json`, which is
+what the previous slides decoded with; `explicitNulls` and
+`ignoreUnknownKeys` are the kotlinx.serialization defaults. Ktor's
+`DefaultJson` also sets `allowSpecialFloatingPointValues` and
+`allowStructuredMapKeys`. Passing your own `Json { }` replaces all of it.
+-->
 
 ---
 

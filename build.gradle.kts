@@ -30,6 +30,8 @@ dependencies {
   implementation("org.jetbrains.exposed:exposed-r2dbc:$exposedVersion")
   implementation("com.zaxxer:HikariCP:6.3.0")
   implementation("com.h2database:h2:2.3.232")
+  // The integration-test slides of part 1 start a PostgreSQL container.
+  implementation("org.testcontainers:postgresql:1.21.4")
 
   implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
   implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")

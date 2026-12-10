@@ -4,18 +4,24 @@
 package presentation.snippets.s01application.slide16
 
 import presentation.support.*
+import io.ktor.server.application.Application
+import io.ktor.server.config.ApplicationConfig
+import io.ktor.server.config.getAs
+import io.ktor.server.engine.embeddedServer
+import io.ktor.server.netty.Netty
+import kotlinx.serialization.Serializable
 
 @Serializable
 data class Config(val host: String, val port: Int, val dataSource: DataSource)
 
 fun main() {
   val config = ApplicationConfig("application.yaml").getAs<Config>()
-  val dependencies = dependencies(config.dataSource) 
+  val dependencies = dependencies(config.dataSource)
   embeddedServer(Netty, host = config.host, port = config.port) {
-    module(dependencies)
+    module(dependencies.products)
   }.start(wait = true)
 }
 
-fun Application.module(dependencies: Dependencies) {
-  productRoutes(dependencies.products)
+fun Application.module(products: ProductService) {
+  productRoutes(products)
 }

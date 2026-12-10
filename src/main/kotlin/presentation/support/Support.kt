@@ -63,6 +63,16 @@ data class Me(val name: String)
 @Serializable
 data class Problem(val title: String, val detail: String)
 
+// ---------------------------------------------------------------------------
+// Configuration (part 1), read from `application.yaml` and used again when the
+// connection pool is built.
+
+@Serializable
+data class DataSource(val jdbcUrl: String, val username: String, val password: String)
+
+@Serializable
+data class Config(val host: String, val port: Int, val dataSource: DataSource)
+
 /** The product `GET /products/featured` returns in part 2. */
 const val FEATURED: Long = 1
 
@@ -163,6 +173,15 @@ class ExposedProducts(
     }
 }
 
+/** Everything `main` constructs and hands to the module. */
+class Dependencies(val products: ProductService)
+
+/** Part 1 starts in memory; the Exposed repository replaces it later. */
+fun dependencies(dataSource: DataSource): Dependencies = Dependencies(InMemoryProducts())
+
+/** What the test builder of part 1 puts in context for a test. */
+class TestProductCatalog(val database: Database)
+
 /** An empty in-memory database with the schema created, for the integration-test slide. */
 fun testDatabase(): Database {
   val db = Database.connect("jdbc:h2:mem:test;DB_CLOSE_DELAY=-1", driver = "org.h2.Driver")
@@ -209,6 +228,10 @@ fun Route.productRoutes(products: ProductService) {
     val product = products.find(id)
     if (product == null) call.respond(HttpStatusCode.NotFound) else call.respond(product)
   }
+}
+
+fun Application.productRoutes(products: ProductService) {
+  routing { productRoutes(products) }
 }
 
 fun Application.routes(products: ProductService) {

@@ -8,14 +8,14 @@ import io.ktor.http.HttpHeaders
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.plugins.callid.CallId
-import io.ktor.server.plugins.callid.callIdMdc
+import io.ktor.server.plugins.callid.callId
 import io.ktor.server.plugins.callid.generate
 import io.ktor.server.plugins.calllogging.CallLogging
 
 fun Application.module(products: ProductService) {
   install(CallId) {
     header(HttpHeaders.XRequestId)
-    generate(length = 64)
+    generate(length = 12)
   }
   install(CallLogging) {
     mdc("call-id") { it.callId }

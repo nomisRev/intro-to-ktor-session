@@ -5,7 +5,7 @@ package presentation.snippets.s02json.slide25
 
 import presentation.support.*
 import io.ktor.http.ContentType
-import io.ktor.http.HttpStatusCode.Companion.NotFound
+import io.ktor.http.HttpStatusCode
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
@@ -18,11 +18,15 @@ fun Route.productRoutes(products: ProductService) {
     val id: Long by call.pathParameters
     val product = products.find(id)
     if (product == null) call.respond(HttpStatusCode.NotFound)
-    else call.respondText(Json.encodeToString(product), ContentType.Application.Json)
+    else call.respondText(
+      Json.encodeToString(product), ContentType.Application.Json,
+    )
   }
   get("/products/featured") {
     val product = products.find(FEATURED)
     if (product == null) call.respond(HttpStatusCode.NotFound)
-    else call.respondText(Json.encodeToString(product), ContentType.Application.Json)
+    else call.respondText(
+      Json.encodeToString(product), ContentType.Application.Json,
+    )
   }
 }

@@ -6,7 +6,7 @@ kodee: wave
 
 <!-- @formatter:off -->
 
-<div class="lesson-number">Part 6</div>
+<div class="lesson-number">Part 5</div>
 
 # Authentication
 
@@ -19,14 +19,14 @@ kodee: wave
 > Experimental in Ktor 3.6.0
 
 <DrawnAnnotation on="0" text="bearer<User>" label="The application's own `User`, not a library principal" :geometry="{ label: { x: 0.6103, y: 0.2197, width: 0.4046 }, connector: { type: 'quadratic', start: { x: 0.3743, y: 0.3221 }, control: { x: 0.3722, y: 0.2395 }, end: { x: 0.4942, y: 0.2054 } } }" />
-<DrawnAnnotation on="1" text="Tokens.findUserOrNull(credential.token)" label="`null` rejects the request: the handler never runs" :geometry="{ label: { x: 0.6391, y: 0.4901, width: 0.5305 }, connector: { type: 'quadratic', start: { x: 0.2894, y: 0.4362 }, control: { x: 0.2973, y: 0.5088 }, end: { x: 0.3934, y: 0.4967 } } }" />
+<DrawnAnnotation on="1" text="Tokens.find(credential.token)" label="`null` rejects the request: the handler never runs" :geometry="{ label: { x: 0.6391, y: 0.4901, width: 0.5305 }, connector: { type: 'quadratic', start: { x: 0.2894, y: 0.4362 }, control: { x: 0.2973, y: 0.5088 }, end: { x: 0.3934, y: 0.4967 } } }" />
 
 ```kotlin
 import io.ktor.server.auth.bearer
 
 val bearerAuth = bearer<User>("catalogue") { // [!this TypedBearerAuthConfig<User>]
   validate { credential -> // [!this RoutingContext]
-    Tokens.findUserOrNull(credential.token)
+    Tokens.find(credential.token)
   }
 }
 ```
@@ -179,7 +179,7 @@ enum class Role : AuthenticationRole { Reader, Admin }
 
 data class User(val name: String, val roles: Set<Role>)
 
-val roleAuth: AuthenticationSchemeWithRoles<User, Role, Unit, AuthenticationScheme<User, Unit>> =
+val roleAuth =
   bearerAuth.withRoles { user -> user.roles }
 ```
 
@@ -273,7 +273,7 @@ val roleAuth = jwtAuth.withRoles { user -> user.roles }
 
 # A JWT changes the scheme, not the handlers
 
-<DrawnAnnotation text="verifier(" label="Signature and issuer: checked before `validate` sees a claim.\nFully customizable." :geometry="{ label: { x: 0.4108, y: 0.5832, width: 0.6763 }, connector: { type: 'quadratic', start: { x: 0.0687, y: 0.2807 }, control: { x: 0.0635, y: 0.4079 }, end: { x: 0.1091, y: 0.5557 } } }" />
+<DrawnAnnotation text="verifier(" label="Signature and issuer: checked before `validate` sees a claim" :geometry="{ label: { x: 0.4108, y: 0.5832, width: 0.6763 }, connector: { type: 'quadratic', start: { x: 0.0687, y: 0.2807 }, control: { x: 0.0635, y: 0.4079 }, end: { x: 0.1091, y: 0.5557 } } }" />
 
 ```kotlin{2}
 import com.auth0.jwt.JWT
@@ -318,6 +318,14 @@ val jwtAuth = jwt<User>("catalogue-jwt") {
 
 val roleAuth = jwtAuth.withRoles { user -> user.roles }
 ```
+
+<!--
+HMAC with a shared secret keeps the fixture small. Against a real identity
+provider the verifier is built from its JWKS endpoint and the algorithm is
+RS256 or ES256; the handlers still do not change. A `roles` claim that is
+not a `Role` makes `valueOf` throw, which surfaces as a `500`: drop or map
+unknown roles in real code.
+-->
 
 ---
 

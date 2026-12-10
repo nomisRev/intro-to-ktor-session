@@ -44,21 +44,20 @@ class: section-slide agenda-slide
 kodee: wave
 ---
 
-# Product Catalog
+# Product catalogue
 
 1. A running application and its first test
 2. Content negotiation
 3. Plugins and their hooks
-4. A plugin of your own
-5. Exposed: persist the catalogue
-6. Authentication
-7. Caching and conditional requests
-8. One operation, end to end
+4. Exposed: persist the catalogue
+5. Authentication
+6. Caching and conditional requests
+7. One operation, end to end
 
 <!--
-0–10, 10–25, 25–45, 45–55, a five-minute break, then 60–75, 75–95, 95–110 and
-the last ten minutes for the walkthrough and questions. Testing appears in
-every part; the end connects the pieces.
+Three parts, a five-minute break, then four more; the last ten minutes are
+for the walkthrough and questions. Testing appears in every part; the end
+connects the pieces.
 -->
 
 ---

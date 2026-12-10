@@ -4,6 +4,7 @@
 package presentation.snippets.s05exposed.slide67
 
 import presentation.support.*
+import org.jetbrains.exposed.v1.core.Column
 import org.jetbrains.exposed.v1.core.dao.id.LongIdTable
 
 object Products : LongIdTable("products") {

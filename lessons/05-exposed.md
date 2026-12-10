@@ -6,7 +6,7 @@ kodee: wave
 
 <!-- @formatter:off -->
 
-<div class="lesson-number">Part 5</div>
+<div class="lesson-number">Part 4</div>
 
 # Exposed
 
@@ -43,40 +43,13 @@ Start with the two columns we need to identify and name a product.
 magic-move
 ---
 
-# LongIdTable supplies the id and primary key
-
-```kotlin
-import org.jetbrains.exposed.v1.core.Column
-import org.jetbrains.exposed.v1.core.Table
-
-object Products : LongIdTable("products") {
-  val name = varchar("name", 100)
-}
-```
-
-```sql
-CREATE TABLE IF NOT EXISTS products (
-  id BIGINT AUTO_INCREMENT PRIMARY KEY,
-  name VARCHAR(100) NOT NULL
-);
-```
-
-<!--
-The explicit types are normally inferred. Read a Column<Long> from a row
-and get a Long; a nullable column would give a nullable Kotlin type.
--->
-
----
-magic-move
----
-
-# Columns carry Kotlin types
+# `LongIdTable` supplies the id and primary key
 
 ```kotlin
 import org.jetbrains.exposed.v1.core.dao.id.LongIdTable
 
 object Products : LongIdTable("products") {
-  val name: Column<String> = varchar("name", 100)
+  val name = varchar("name", 100)
 }
 ```
 
@@ -97,9 +70,37 @@ using it does not require adopting DAO entities.
 magic-move
 ---
 
+# Columns carry Kotlin types
+
+```kotlin
+import org.jetbrains.exposed.v1.core.Column
+import org.jetbrains.exposed.v1.core.dao.id.LongIdTable
+
+object Products : LongIdTable("products") {
+  val name: Column<String> = varchar("name", 100)
+}
+```
+
+```sql
+CREATE TABLE IF NOT EXISTS products (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(100) NOT NULL
+);
+```
+
+<!--
+The explicit types are normally inferred. Read a Column<Long> from a row
+and get a Long; a nullable column would give a nullable Kotlin type.
+-->
+
+---
+magic-move
+---
+
 # Constraints belong to the database
 
 ```kotlin
+import org.jetbrains.exposed.v1.core.Column
 import org.jetbrains.exposed.v1.core.dao.id.LongIdTable
 
 object Products : LongIdTable("products") {
@@ -125,10 +126,11 @@ default and the name constraint; production migrations deploy them.
 
 ---
 
-# Select a product
+# A query is built, not yet executed
 
 ```kotlin jdbc
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.jdbc.Query
 import org.jetbrains.exposed.v1.jdbc.selectAll
 
 fun query(id: Long): Query =
@@ -151,16 +153,19 @@ then we make the required transaction boundary explicit.
 magic-move
 ---
 
-# Select a product
+# A query is built, not yet executed
 
 ```kotlin jdbc
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.like
+import org.jetbrains.exposed.v1.jdbc.Query
+import org.jetbrains.exposed.v1.jdbc.andWhere
 import org.jetbrains.exposed.v1.jdbc.selectAll
 
 fun query(id: Long): Query =
   Products.selectAll()
     .where { Products.id eq id }
-    .andWhere { Products.name like "%$id%" }
+    .andWhere { Products.name like "Key%" }
 ```
 
 ```sql
@@ -171,17 +176,17 @@ WHERE products.id = ?
 ```
 
 <!--
-This constructs a query. It does not read rows yet. Next we consume it;
-then we make the required transaction boundary explicit.
+Conditions compose: each `andWhere` adds to the predicate of the same
+value. Still nothing has been sent to the database.
 -->
 
 ---
 magic-move
 ---
 
-# Read a row as a Product
+# Read a row as a `Product`
 
-<DrawnAnnotation text="singleOrNull" label="_terminal operator_, executes the `Query` and operate on resulting `Iterable<ResultRow>`"  :geometry="{ label: { x: 0.7167, y: 0.2965, width: 0.7280 }, connector: { type: 'quadratic', start: { x: 0.2467, y: 0.3629 }, control: { x: 0.3736, y: 0.3784 }, end: { x: 0.5056, y: 0.3015 } } }"/>
+<DrawnAnnotation text="singleOrNull" label="_Terminal operator_: runs the `Query` and reads its `ResultRow`s"  :geometry="{ label: { x: 0.7167, y: 0.2965, width: 0.7280 }, connector: { type: 'quadratic', start: { x: 0.2467, y: 0.3629 }, control: { x: 0.3736, y: 0.3784 }, end: { x: 0.5056, y: 0.3015 } } }"/>
 
 ```kotlin jdbc
 import org.jetbrains.exposed.v1.core.eq
@@ -203,7 +208,7 @@ WHERE products.id = ?
 ```
 
 <!--
-The query executes when map iterates. This function needs an active
+The query executes when `singleOrNull` iterates. This function needs an active
 transaction when called; its signature does not tell us that yet.
 -->
 
@@ -250,7 +255,7 @@ magic-move
 
 # Require a transaction in the signature
 
-<DrawnAnnotation text="context(_: Transaction)" label="Control boundary composition in a compile-time safe way"  :geometry="{ label: { x: 0.6481, y: 0.2097, width: 0.3020 }, connector: { type: 'quadratic', start: { x: 0.3149, y: 0.2228 }, control: { x: 0.3877, y: 0.2304 }, end: { x: 0.4956, y: 0.1905 } } }"/>
+<DrawnAnnotation text="context(_: Transaction)" label="The caller must already be inside a transaction"  :geometry="{ label: { x: 0.6481, y: 0.2097, width: 0.3020 }, connector: { type: 'quadratic', start: { x: 0.3149, y: 0.2228 }, control: { x: 0.3877, y: 0.2304 }, end: { x: 0.4956, y: 0.1905 } } }"/>
 <InlineCompilerError :line="9" text="findProduct" message="No context argument for '_: Transaction' found">
 
 ```kotlin jdbc
@@ -261,10 +266,10 @@ import org.jetbrains.exposed.v1.jdbc.selectAll
 context(_: Transaction)
 fun findProduct(id: Long): Product? =
   Products.selectAll().where { Products.id eq id }
-    .map { row ->
+    .singleOrNull()
+    ?.let { row ->
       Product(row[Products.id].value, row[Products.name], row[Products.version])
     }
-    .singleOrNull()
 
 fun example() = findProduct(42)
 ```
@@ -319,22 +324,20 @@ block; a context parameter is not a resource-lifetime guarantee.
 # An insert returns the generated key
 
 <DrawnAnnotation on="0" text="insert[name] = new.name" label="A typed setter:\n`Column<String>` takes a `String`" :geometry="{ label: { x: 0.6208, y: 0.3682, width: 0.4604 }, connector: { type: 'quadratic', start: { x: 0.3634, y: 0.3561 }, control: { x: 0.4543, y: 0.3407 }, end: { x: 0.5350, y: 0.3465 } } }" />
-<DrawnAnnotation on="1" text="[Products.id].value" label="The generated id, as a `Long`" :geometry="{ label: { x: 0.6015, y: 0.6069, width: 0.2722 }, connector: { type: 'quadratic', start: { x: 0.3657, y: 0.5656 }, control: { x: 0.4001, y: 0.6174 }, end: { x: 0.4576, y: 0.6022 } } }" />
+<DrawnAnnotation on="1" text="[Products.id].value" label="The generated id, as a `Long`" :geometry="{ label: { x: 0.6015, y: 0.5600, width: 0.2722 }, connector: { type: 'quadratic', start: { x: 0.3657, y: 0.5187 }, control: { x: 0.4001, y: 0.5705 }, end: { x: 0.4576, y: 0.5553 } } }" />
 
 ```kotlin jdbc
-import org.jetbrains.exposed.v1.jdbc.Database
+import org.jetbrains.exposed.v1.core.Transaction
 import org.jetbrains.exposed.v1.jdbc.insert
-import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 
 context(_: Transaction)
 fun create(new: NewProduct): Product {
-  val row = Products.insert { insert: InsertStatement<Long> -> // [!this Products]
+  val row = Products.insert { insert -> // [!this Products]
     insert[name] = new.name
-    insert[version] = new.version
   }
-  Product(
+  return Product(
     id = row[Products.id].value,
-    name = new.name
+    name = new.name,
   )
 }
 ```
@@ -352,25 +355,23 @@ of `1` mirrors it.
 
 ---
 
-# insertReturning reads the inserted row
+# `insertReturning` reads the inserted row
 
-<DrawnAnnotation text="[id, name, version]" label="Specify `RETURNING` rows, by default `*`"  :geometry="{ label: { x: 0.6618, y: 0.3940 } }"/>
+<DrawnAnnotation text="insertReturning" label="`RETURNING` every column by default;\npass a list of columns to narrow it" :geometry="{ label: { x: 0.7000, y: 0.3750, width: 0.4200 } }"/>
 
 ```kotlin jdbc
-import org.jetbrains.exposed.v1.jdbc.Database
+import org.jetbrains.exposed.v1.core.Transaction
 import org.jetbrains.exposed.v1.jdbc.insertReturning
-import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 
 context(_: Transaction)
 fun create(new: NewProduct): Product {
-  val row = Products.insertReturning([id, name, version]) { insert: InsertStatement<Long> -> // [!this Products]
-    it[name] = new.name
-    it[version] = new.version
+  val row = Products.insertReturning { insert -> // [!this Products]
+    insert[name] = new.name
   }.single()
-  Product(
-    id = row[id].value,
-    name = row[name],
-    version = row[version],
+  return Product(
+    id = row[Products.id].value,
+    name = row[Products.name],
+    version = row[Products.version],
   )
 }
 ```
@@ -395,8 +396,8 @@ zoom: 0.86
 
 # A JDBC transaction blocks the thread it runs on
 
-<DrawnAnnotation text="eventLoopGroupProxy-4-1" label="A Netty call-group thread: one per core" color="red" placement="right" :curve="0" :geometry="{ label: { x: 0.8100, y: 0.8200, width: 0.3000 }, connector: { type: 'quadratic', start: { x: 0.5614, y: 0.8509 }, control: { x: 0.6100, y: 0.8282 }, end: { x: 0.6600, y: 0.8287 } } }" />
-<DrawnAnnotation text="DefaultDispatcher-worker-9" label="A thread that is allowed to wait" placement="right" :curve="0" :geometry="{ label: { x: 0.8100, y: 0.9200, width: 0.3000 }, connector: { type: 'quadratic', start: { x: 0.5946, y: 0.9476 }, control: { x: 0.6387, y: 0.9252 }, end: { x: 0.6834, y: 0.9255 } } }" />
+<DrawnAnnotation text="eventLoopGroupProxy-4-1" label="A Netty call-group thread: one per core" color="red" :geometry="{ label: { x: 0.8100, y: 0.8200, width: 0.3000 }, connector: { type: 'quadratic', start: { x: 0.5614, y: 0.8509 }, control: { x: 0.6100, y: 0.8282 }, end: { x: 0.6600, y: 0.8287 } } }" />
+<DrawnAnnotation text="DefaultDispatcher-worker-9" label="A thread that is allowed to wait" :geometry="{ label: { x: 0.8100, y: 0.9200, width: 0.3000 }, connector: { type: 'quadratic', start: { x: 0.5946, y: 0.9476 }, control: { x: 0.6387, y: 0.9252 }, end: { x: 0.6834, y: 0.9255 } } }" />
 
 ```kotlin jdbc
 import io.ktor.server.response.respondText
@@ -527,7 +528,7 @@ interface ProductService {
 }
 
 // Example
-class ExposedProductService(
+class ExposedProducts(
   private val db: Database,
   private val dbContext: CoroutineContext,
 ) : ProductService {
@@ -557,13 +558,16 @@ zoom: 0.9
 
 # Set-up decides which threads wait on the database
 
-<DrawnAnnotation on="0" text="ExposedProducts(db, Dispatchers.IO)" label="Nothing changed. We setup up _main_ dependencies, and pass them" :geometry="{ label: { x: 0.7359, y: 0.4855, width: 0.3826 }, connector: { type: 'quadratic', start: { x: 0.5741, y: 0.6797 }, control: { x: 0.6491, y: 0.6531 }, end: { x: 0.6874, y: 0.5287 } } }" />
-<DrawnAnnotation on="1" text="pool.close()" label="Close database connection pool when server has stopped entirely"  :geometry="{ label: { x: 0.6103, y: 0.8699 } }"/>
+<DrawnAnnotation on="0" text="limitedParallelism(pool.maximumPoolSize)" label="As many waiting threads as\nthe pool has connections" :geometry="{ label: { x: 0.7600, y: 0.3900, width: 0.3400 } }" />
+<DrawnAnnotation on="1" text="module(ExposedProducts(db, dbContext))" label="The module did not change: `main`\nbuilds the dependencies and passes them" :geometry="{ label: { x: 0.7000, y: 0.8250, width: 0.4600 } }" />
+<DrawnAnnotation on="2" text="pool.close()" label="Closed once the server has stopped" :geometry="{ label: { x: 0.7000, y: 0.8250, width: 0.4600 } }" />
 
 ```kotlin
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import io.ktor.server.application.ApplicationStopped
+import io.ktor.server.config.ApplicationConfig
+import io.ktor.server.config.getAs
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
 import kotlinx.coroutines.Dispatchers
@@ -572,42 +576,64 @@ import org.jetbrains.exposed.v1.jdbc.Database
 fun main() {
   val config = ApplicationConfig("application.yaml").getAs<Config>()
   val pool = HikariDataSource(HikariConfig().apply {
-    jdbcUrl = config.jdbcUrl
-    username = config.username
-    password = config.password
+    jdbcUrl = config.dataSource.jdbcUrl
+    username = config.dataSource.username
+    password = config.dataSource.password
   })
   val db = Database.connect(pool)
 
-  embeddedServer(Netty, port = 8080) {
+  embeddedServer(Netty, host = config.host, port = config.port) {
     module(ExposedProducts(db, Dispatchers.IO))
     monitor.subscribe(ApplicationStopped) { pool.close() }
   }.start(wait = true)
 }
 ```
 
+<!--
+The `Config` and the `main` of part 1, grown by a pool. Hikari's default
+`maximumPoolSize` is 10, so at most ten threads wait on the database and
+none of them is a call-group thread. The pool is the resource `main` owns:
+created here, closed when the application has stopped.
+-->
+
 ---
 
-# Abstract database interaction
+# A `Transactor` holds the database and the dispatcher
 
-```kotlin
-fun interface Transactor {
+<DrawnAnnotation text="suspend fun <A> transaction" label="One entry point: the policy cannot\nbe forgotten in a repository" :geometry="{ label: { x: 0.7000, y: 0.3920, width: 0.4400 } }" />
+
+```kotlin jdbc
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.withContext
+import org.jetbrains.exposed.v1.core.Transaction
+import org.jetbrains.exposed.v1.jdbc.Database
+import org.jetbrains.exposed.v1.jdbc.transactions.transaction
+
+interface Transactor {
   suspend fun <A> transaction(block: Transaction.() -> A): A
 }
 
-fun Transactor(database: Database, dispatcher: CoroutineContext) =
-  Transactor { block ->
-    withContext(dispatcher) {
-      transaction(database) { block() } 
-    }
+fun Transactor(database: Database, dbContext: CoroutineContext) =
+  object : Transactor {
+    override suspend fun <A> transaction(block: Transaction.() -> A): A =
+      withContext(dbContext) {
+        transaction(database) { block() }
+      }
   }
 ```
+
+<!--
+Optional step, for a codebase with more than one repository: instead of
+every repository taking a `Database` and a dispatcher, they take one
+`Transactor`. The catalogue keeps the two constructor parameters.
+-->
 
 ---
 
 # The same repository on R2DBC
 
 <DrawnAnnotation text="org.jetbrains.exposed.v1.r2dbc" :line="1" color="#06b6d4" />
-<DrawnAnnotation text="R2dbcDatabase" :line="5" label="A reactive driver: no thread waits, no dispatcher parameter" color="#06b6d4" :geometry="{ label: { x: 0.5591, y: 0.5879, width: 0.5576 }, connector: { type: 'quadratic', start: { x: 0.4868, y: 0.4158 }, control: { x: 0.4876, y: 0.4741 }, end: { x: 0.4868, y: 0.5407 } } }" />
+<DrawnAnnotation text="R2dbcDatabase" :line="5" label="A reactive driver: no thread waits, no dispatcher parameter" color="#06b6d4" :connect="false" :geometry="{ label: { x: 0.5591, y: 0.5879, width: 0.5576 } }" />
 <DrawnAnnotation text="suspendTransaction(db)" color="#06b6d4" :geometry="{ label: { x: 0.8476, y: 0.5431, width: 0.2076 } }" />
 
 ```kotlin show-imports r2dbc
@@ -629,7 +655,9 @@ VALUES (?)
 ```
 
 <v-click at="+1">
-<p color="#FF0000">R2DBC is not always faster than JDBC, JDBC is often faster</p>
+
+> Nonblocking is not the same as faster: measure before switching drivers
+
 </v-click>
 
 <!--
@@ -704,7 +732,7 @@ Expected outcomes become types; unexpected failures stay exceptions.
 <DrawnAnnotation on="0" text="try {" label="Around the whole transaction:\nit has rolled back before `catch` runs" :geometry="{ label: { x: 0.6285, y: 0.2597, width: 0.3664 }, connector: { type: 'quadratic', start: { x: 0.1597, y: 0.2647 }, control: { x: 0.2671, y: 0.2237 }, end: { x: 0.4639, y: 0.2386 } } }" />
 <DrawnAnnotation on="0" text="} catch (" />
 <DrawnAnnotation on="1" text="e.sqlState == UNIQUE_VIOLATION" label="`23505`, not the driver's exception class" :geometry="{ label: { x: 0.6978, y: 0.6448, width: 0.4115 }, connector: { type: 'quadratic', start: { x: 0.4219, y: 0.6069 }, control: { x: 0.4572, y: 0.6401 }, end: { x: 0.4977, y: 0.6449 } } }" />
-<DrawnAnnotation on="1" text="else throw e" label="Everything else is still an exception, resilience kicks-in" color="red" :geometry="{ label: { x: 0.3888, y: 0.7465, width: 0.2924 }, connector: { type: 'quadratic', start: { x: 0.1641, y: 0.6594 }, control: { x: 0.1761, y: 0.7429 }, end: { x: 0.2547, y: 0.7398 } } }" />
+<DrawnAnnotation on="1" text="else throw e" label="Everything else stays an exception: `StatusPages` gets it" color="red" :geometry="{ label: { x: 0.3888, y: 0.7465, width: 0.2924 }, connector: { type: 'quadratic', start: { x: 0.1641, y: 0.6594 }, control: { x: 0.1761, y: 0.7429 }, end: { x: 0.2547, y: 0.7398 } } }" />
 
 ```kotlin jdbc
 import kotlin.coroutines.CoroutineContext
@@ -756,6 +784,8 @@ constraint name from the driver's message, and is not solved here.
 
 ```kotlin
 import io.ktor.http.HttpStatusCode
+import presentation.support.CreateProduct.Created
+import presentation.support.CreateProduct.NameTaken
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
@@ -833,6 +863,4 @@ not to this test.
 >
 > A dispatcher sized to the pool decides which threads wait.
 
-> R2DBC is not always faster because it suspends
-> 
-> 'It depends'
+> R2DBC removes the waiting thread. It is not automatically faster.

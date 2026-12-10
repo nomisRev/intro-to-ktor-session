@@ -16,7 +16,7 @@ fun Application.configureJson() {
       encodeDefaults = true
       explicitNulls = true
       ignoreUnknownKeys = false
-      isLenient = false
+      isLenient = true
     })
   }
 }

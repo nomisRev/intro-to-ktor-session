@@ -396,7 +396,7 @@ zoom: 0.86
 
 # A JDBC transaction blocks the thread it runs on
 
-<DrawnAnnotation text="eventLoopGroupProxy-4-1" label="A Netty call-group thread: one per core" color="red" :geometry="{ label: { x: 0.8100, y: 0.8200, width: 0.3000 }, connector: { type: 'quadratic', start: { x: 0.5614, y: 0.8509 }, control: { x: 0.6100, y: 0.8282 }, end: { x: 0.6600, y: 0.8287 } } }" />
+<DrawnAnnotation text="eventLoopGroupProxy-4-1" label="A Netty call-group thread: one per core" color="red" :geometry="{ label: { x: 0.7493, y: 0.8202, width: 0.3000 }, connector: { type: 'quadratic', start: { x: 0.5614, y: 0.8509 }, control: { x: 0.6100, y: 0.8282 }, end: { x: 0.6600, y: 0.8287 } } }" />
 <DrawnAnnotation text="DefaultDispatcher-worker-9" label="A thread that is allowed to wait" :geometry="{ label: { x: 0.8100, y: 0.9200, width: 0.3000 }, connector: { type: 'quadratic', start: { x: 0.5946, y: 0.9476 }, control: { x: 0.6387, y: 0.9252 }, end: { x: 0.6834, y: 0.9255 } } }" />
 
 ```kotlin jdbc
@@ -558,9 +558,8 @@ zoom: 0.9
 
 # Set-up decides which threads wait on the database
 
-<DrawnAnnotation on="0" text="limitedParallelism(pool.maximumPoolSize)" label="As many waiting threads as\nthe pool has connections" :geometry="{ label: { x: 0.7600, y: 0.3900, width: 0.3400 } }" />
-<DrawnAnnotation on="1" text="module(ExposedProducts(db, dbContext))" label="The module did not change: `main`\nbuilds the dependencies and passes them" :geometry="{ label: { x: 0.7000, y: 0.8250, width: 0.4600 } }" />
-<DrawnAnnotation on="2" text="pool.close()" label="Closed once the server has stopped" :geometry="{ label: { x: 0.7000, y: 0.8250, width: 0.4600 } }" />
+<DrawnAnnotation on="0" text="module(ExposedProducts(db, Dispatchers.IO))" label="The module did not change: `main`\nbuilds the dependencies and passes them" :geometry="{ label: { x: 0.7465, y: 0.5154, width: 0.4600 }, connector: { type: 'quadratic', start: { x: 0.5839, y: 0.6814 }, control: { x: 0.8157, y: 0.6754 }, end: { x: 0.8612, y: 0.5611 } } }" />
+<DrawnAnnotation on="1" text="pool.close()" label="Closed once the server has stopped" :geometry="{ label: { x: 0.6995, y: 0.8007, width: 0.4600 } }" />
 
 ```kotlin
 import com.zaxxer.hikari.HikariConfig
@@ -600,7 +599,7 @@ created here, closed when the application has stopped.
 
 # A `Transactor` holds the database and the dispatcher
 
-<DrawnAnnotation text="suspend fun <A> transaction" label="One entry point: the policy cannot\nbe forgotten in a repository" :geometry="{ label: { x: 0.7000, y: 0.3920, width: 0.4400 } }" />
+<DrawnAnnotation text="suspend fun <A> transaction" label="One entry point: the policy cannot\nbe forgotten in a repository" :geometry="{ label: { x: 0.6930, y: 0.3916, width: 0.4400 }, connector: { type: 'quadratic', start: { x: 0.3820, y: 0.3479 }, control: { x: 0.4590, y: 0.4148 }, end: { x: 0.5462, y: 0.4052 } } }" />
 
 ```kotlin jdbc
 import kotlin.coroutines.CoroutineContext
@@ -656,7 +655,7 @@ VALUES (?)
 
 <v-click at="+1">
 
-> Nonblocking is not the same as faster: measure before switching drivers
+> Non-blocking is not the same as faster: measure before switching drivers
 
 </v-click>
 
@@ -732,7 +731,7 @@ Expected outcomes become types; unexpected failures stay exceptions.
 <DrawnAnnotation on="0" text="try {" label="Around the whole transaction:\nit has rolled back before `catch` runs" :geometry="{ label: { x: 0.6285, y: 0.2597, width: 0.3664 }, connector: { type: 'quadratic', start: { x: 0.1597, y: 0.2647 }, control: { x: 0.2671, y: 0.2237 }, end: { x: 0.4639, y: 0.2386 } } }" />
 <DrawnAnnotation on="0" text="} catch (" />
 <DrawnAnnotation on="1" text="e.sqlState == UNIQUE_VIOLATION" label="`23505`, not the driver's exception class" :geometry="{ label: { x: 0.6978, y: 0.6448, width: 0.4115 }, connector: { type: 'quadratic', start: { x: 0.4219, y: 0.6069 }, control: { x: 0.4572, y: 0.6401 }, end: { x: 0.4977, y: 0.6449 } } }" />
-<DrawnAnnotation on="1" text="else throw e" label="Everything else stays an exception: `StatusPages` gets it" color="red" :geometry="{ label: { x: 0.3888, y: 0.7465, width: 0.2924 }, connector: { type: 'quadratic', start: { x: 0.1641, y: 0.6594 }, control: { x: 0.1761, y: 0.7429 }, end: { x: 0.2547, y: 0.7398 } } }" />
+<DrawnAnnotation on="1" text="else throw e" label="Everything else stays an exception: `StatusPages` gets it" color="red" :geometry="{ label: { x: 0.3821, y: 0.7474, width: 0.3821 }, connector: { type: 'quadratic', start: { x: 0.1641, y: 0.6594 }, control: { x: 0.1761, y: 0.7429 }, end: { x: 0.2547, y: 0.7398 } } }" />
 
 ```kotlin jdbc
 import kotlin.coroutines.CoroutineContext

@@ -4,6 +4,7 @@
 package presentation.snippets.s01application.slide15
 
 import presentation.support.*
+import io.ktor.server.application.Application
 import io.ktor.server.config.ApplicationConfig
 import io.ktor.server.config.getAs
 import io.ktor.server.engine.embeddedServer
@@ -19,4 +20,8 @@ fun main() {
   embeddedServer(Netty, host = config.host, port = config.port) {
     module(dependencies.products)
   }.start(wait = true)
+}
+
+fun Application.module(products: ProductService) {
+  productRoutes(products)
 }

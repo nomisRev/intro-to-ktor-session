@@ -18,9 +18,9 @@ zoom: 0.88
 
 # The module lists everything that is active
 
-<DrawnAnnotation text="install(ConditionalHeaders)" label="Our plugins for every route" :geometry="{ label: { x: 0.5124, y: 0.3299, width: 0.2368 } }" />
-<DrawnAnnotation text="authenticateWith(roleAuth, roles = setOf(Role.Admin))" label="Writes need an `Admin`" color="var(--fundamentals-blue)" :geometry="{ label: { x: 0.8150, y: 0.5211, width: 0.1938 }, connector: { type: 'quadratic', start: { x: 0.6001, y: 0.4938 }, control: { x: 0.6609, y: 0.5259 }, end: { x: 0.7153, y: 0.5245 } } }" />
-<DrawnAnnotation text="publicRoutes()" label="One plugin for one subtree" :geometry="{ label: { x: 0.4093, y: 0.8735, width: 0.2299 }, connector: { type: 'quadratic', start: { x: 0.2307, y: 0.8352 }, control: { x: 0.2563, y: 0.8632 }, end: { x: 0.2893, y: 0.8729 } } }" />
+<DrawnAnnotation text="plugins()" label="Our plugins for every route" :geometry="{ label: { x: 0.4307, y: 0.2745, width: 0.2368 }, connector: { type: 'quadratic', start: { x: 0.1798, y: 0.2497 }, control: { x: 0.2190, y: 0.2896 }, end: { x: 0.3069, y: 0.2736 } } }" />
+<DrawnAnnotation text="authenticateWith(roleAuth, roles = setOf(Role.Admin))" label="Writes need an `Admin`" color="var(--fundamentals-blue)" :geometry="{ label: { x: 0.6633, y: 0.4522, width: 0.1938 }, connector: { type: 'quadratic', start: { x: 0.5027, y: 0.4058 }, control: { x: 0.5208, y: 0.4663 }, end: { x: 0.5612, y: 0.4547 } } }" />
+<DrawnAnnotation text="publicRoutes()" label="One plugin for one subtree" :geometry="{ label: { x: 0.3425, y: 0.7431, width: 0.2299 }, connector: { type: 'quadratic', start: { x: 0.1861, y: 0.6949 }, control: { x: 0.1867, y: 0.7414 }, end: { x: 0.2236, y: 0.7424 } } }" />
 
 ```kotlin
 import io.ktor.http.HttpStatusCode
@@ -42,8 +42,7 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 
-fun Route.createProduct(products: ProductService) {}
-fun Route.renameProduct(products: ProductService) {}
+fun Route.adminProductRoutes(products: ProductService) {}
 
 fun Route.publicRoutes() {
   route("/public") {
@@ -53,6 +52,7 @@ fun Route.publicRoutes() {
 }
 
 fun Application.plugins() {
+  install(ContentNegotiation) { json() }
   install(RequestValidation) {
     validate<NewProduct> { new ->
       if (new.name.isBlank()) ValidationResult.Invalid("name is blank")
@@ -64,18 +64,16 @@ fun Application.plugins() {
       call.respond(HttpStatusCode.UnprocessableEntity, cause.reasons)
     }
   }
+  install(ConditionalHeaders)
 }
 
 // Example
 fun Application.module(products: ProductService) {
-  install(ContentNegotiation) { json() }
-  plugins() // RequestValidation, StatusPages
-  install(ConditionalHeaders)
+  plugins() // ContentNegotiation, RequestValidation, StatusPages, ConditionalHeaders, etc
   routing {
     productRoutes(products)
     authenticateWith(roleAuth, roles = setOf(Role.Admin)) {
-      createProduct(products)
-      renameProduct(products)
+      adminProductRoutes(products)
     }
     authenticateWith(bearerAuth) {
       get("/me") { call.respond(Me(call.principal.name)) }
@@ -100,12 +98,12 @@ class: "[&_table]:text-[1.4rem]"
 
 | `PUT /products/1` | Mechanism | Otherwise |
 | --- | --- | --- |
-| Bearer token | `authenticateWith`, roles | `401`, `403` |
-| JSON body | `ContentNegotiation` | `400`, `415` |
-| Blank name | `RequestValidation`, `StatusPages` | `422` |
-| Missing `If-Match` | The handler's own policy | `428` |
-| Stale `If-Match` | `UPDATE … WHERE version = ?`, a sealed result | `412` |
-| Anything unplanned | `StatusPages`, or Ktor's default | `500` |
+| Bearer token | `authenticateWith`, roles | `401`Unauthorized , `403` Forbidden |
+| JSON body | `ContentNegotiation` | `400` BadRequest, `415` Unsupported Media Type |
+| Blank name | `RequestValidation`, `StatusPages` | `422` Unprocessable Entity |
+| Missing `If-Match` | The handler's own policy | `428` Precondition Required |
+| Stale `If-Match` | `UPDATE … WHERE version = ?`, a sealed result | `412` Precondition Failed |
+| Anything unplanned | `StatusPages`, or Ktor's default | `500` Internal Server Error |
 
 <!--
 Trace one request aloud: authentication first, because the route sits
@@ -138,8 +136,8 @@ database in CI for exactly that reason.
 # `main` owns the resources
 
 - `HikariDataSource` → created in `main`, closed on `ApplicationStopped`
-- `Dispatchers.IO.limitedParallelism(poolSize)` → who waits on the database
-- `module(ExposedProducts(db, dbContext))` → dependencies are arguments
+- `Dispatchers.IO` → who waits on the database
+- `module(dependencies)` → dependencies are arguments
 - `install(…)` → everything active is a visible call
 
 > **The application is the code you can read.**

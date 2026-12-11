@@ -250,7 +250,7 @@ magic-move
 
 <DrawnAnnotation text="findAcceptHeaders" label="Discover _acceptable_ response `ContentType`" on="0" :geometry="{ label: { x: 0.8051, y: 0.4547, width: 0.3695 }, connector: { type: 'quadratic', start: { x: 0.5840, y: 0.5064 }, control: { x: 0.6415, y: 0.5055 }, end: { x: 0.6973, y: 0.4546 } } }"/>
 <DrawnAnnotation text="pluginConfig.findConverter(acceptHeader)" label="Find possible converter (by quality)" on="1" :geometry="{ label: { x: 0.7595, y: 0.6172 } }"/>
-<DrawnAnnotation text="converter.serialize" label="Serialize and return" on="2" :geometry="{ label: { x: 0.8305, y: 0.6835 }, connector: { type: 'quadratic', start: { x: 0.4865, y: 0.6435 }, control: { x: 0.6269, y: 0.6213 }, end: { x: 0.7293, y: 0.6780 } } }"/>
+<DrawnAnnotation text="converter.serialize" label="Serialize and return" on="2" :geometry="{ label: { x: 0.7265, y: 0.6154 }, connector: { type: 'quadratic', start: { x: 0.3411, y: 0.6497 }, control: { x: 0.3918, y: 0.6025 }, end: { x: 0.6237, y: 0.6127 } } }"/>
 
 ```kotlin no-compile
 import io.ktor.server.application.createRouteScopedPlugin
@@ -310,8 +310,8 @@ of `Accept`.
 
 # The handler receives and responds with objects
 
-<DrawnAnnotation text="call.receive()" on="0" label="Goes through `ContentNegotiation`'s `convertRequestBody`" :geometry="{ label: { x: 0.7167, y: 0.4058, width: 0.3713 } }" />
-<DrawnAnnotation text="call.respond(product)" on="1" label="No `Json`, no content type: the handler returns a value" :geometry="{ label: { x: 0.6700, y: 0.5250, width: 0.5090 } }" />
+<DrawnAnnotation text="call.receive()" on="0" label="Goes through `ContentNegotiation`'s `convertRequestBody`" :geometry="{ label: { x: 0.7437, y: 0.4058, width: 0.3713 }, connector: { type: 'quadratic', start: { x: 0.5288, y: 0.4550 }, control: { x: 0.5590, y: 0.4569 }, end: { x: 0.5894, y: 0.4154 } } }" />
+<DrawnAnnotation text="call.respond(product)" on="1" label="No `Json`, no content type: the handler returns a value" :geometry="{ label: { x: 0.5539, y: 0.5642, width: 0.2694 }, connector: { type: 'quadratic', start: { x: 0.3606, y: 0.5557 }, control: { x: 0.3886, y: 0.5677 }, end: { x: 0.4165, y: 0.5557 } } }" />
 
 ```kotlin
 import io.ktor.serialization.kotlinx.json.json
@@ -695,8 +695,8 @@ Source: https://kotlinlang.org/api/kotlinx.serialization/kotlinx-serialization-j
 
 <DrawnAnnotation text="encodeDefaults" on="0" label="Properties at their default value are still written"  :geometry="{ label: { x: 0.6894, y: 0.3071 }, connector: { type: 'quadratic', start: { x: 0.2819, y: 0.3626 }, control: { x: 0.3825, y: 0.3747 }, end: { x: 0.4820, y: 0.3282 } } }"/>
 <DrawnAnnotation text="explicitNulls" on="1" label="Explicitly send `null` in the json,\nif `false` nulls are omitted"  :geometry="{ label: { x: 0.6571, y: 0.3680, width: 0.5177 }, connector: { type: 'quadratic', start: { x: 0.2728, y: 0.4073 }, control: { x: 0.3347, y: 0.4102 }, end: { x: 0.5114, y: 0.3746 } } }"/>
-<DrawnAnnotation text="ignoreUnknownKeys" on="2" label="An unknown key fails decoding; `true` ignores it" />
-<DrawnAnnotation text="isLenient" on="3" label="Accepts unquoted keys and string values"  :geometry="{ label: { x: 0.3469, y: 0.7503 } }"/>
+<DrawnAnnotation text="ignoreUnknownKeys" on="2" label="An unknown key fails decoding; `true` ignores it"  :geometry="{ label: { x: 0.6750, y: 0.4657 }, connector: { type: 'quadratic', start: { x: 0.3167, y: 0.4610 }, control: { x: 0.3620, y: 0.4827 }, end: { x: 0.4391, y: 0.4670 } } }"/>
+<DrawnAnnotation text="isLenient" on="3" label="Accepts unquoted keys and string values"  :geometry="{ label: { x: 0.3184, y: 0.6050 } }"/>
 
 ```kotlin
 import io.ktor.serialization.kotlinx.json.json

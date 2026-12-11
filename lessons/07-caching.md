@@ -182,10 +182,10 @@ write.
 
 # The precondition belongs in the `UPDATE`
 
-<DrawnAnnotation text="Products.version eq expected" label="Compare and write in one statement" :geometry="{ label: { x: 0.776, y: 0.4014, width: 0.3507 } }" />
+<DrawnAnnotation text="Products.version eq expected" label="Compare and write in one statement" :geometry="{ label: { x: 0.7380, y: 0.4284, width: 0.3507 } }" />
 <DrawnAnnotation text="AND (products.version = ?)" />
-<DrawnAnnotation text="rows == 1" label="Zero rows: somebody else was first" :geometry="{ label: { x: 0.6663, y: 0.6409, width: 0.3396 } }" />
-<DrawnAnnotation text="UpdateProduct.VersionMismatch" label="An expected outcome, so a value" color="var(--fundamentals-blue)" :geometry="{ label: { x: 0.6894, y: 0.5091, width: 0.3187 } }" />
+<DrawnAnnotation text="rows == 1" label="Zero rows: somebody else was first" :geometry="{ label: { x: 0.5080, y: 0.5275, width: 0.4081 }, connector: { type: 'quadratic', start: { x: 0.2464, y: 0.6052 }, control: { x: 0.2585, y: 0.5385 }, end: { x: 0.3260, y: 0.5257 } } }" />
+<DrawnAnnotation text="UpdateProduct.VersionMismatch" label="An expected outcome, so a value" color="var(--fundamentals-blue)" :geometry="{ label: { x: 0.6351, y: 0.6832, width: 0.3187 }, connector: { type: 'quadratic', start: { x: 0.4329, y: 0.6554 }, control: { x: 0.4406, y: 0.6888 }, end: { x: 0.4675, y: 0.6811 } } }" />
 
 ```kotlin jdbc
 import org.jetbrains.exposed.v1.core.and
@@ -224,8 +224,8 @@ overwritten product.
 
 # A version mismatch is a `412`
 
-<DrawnAnnotation text="HttpHeaders.IfMatch" label="The version the client last saw" :geometry="{ label: { x: 0.8330, y: 0.3705, width: 0.2368 }, connector: { type: 'quadratic', start: { x: 0.6672, y: 0.3228 }, control: { x: 0.6905, y: 0.3371 }, end: { x: 0.7466, y: 0.3488 } } }" />
-<DrawnAnnotation text="412 Precondition Failed" label="Stale `&quot;v1&quot;`: the row is untouched" :geometry="{ label: { x: 0.7508, y: 0.7075, width: 0.4051 }, connector: { type: 'quadratic', start: { x: 0.5498, y: 0.7099 }, control: { x: 0.5691, y: 0.7182 }, end: { x: 0.5851, y: 0.7099 } } }" />
+<DrawnAnnotation text="HttpHeaders.IfMatch" label="The version the client last saw" :geometry="{ label: { x: 0.7977, y: 0.3500, width: 0.3237 }, connector: { type: 'quadratic', start: { x: 0.5867, y: 0.3246 }, control: { x: 0.6037, y: 0.3611 }, end: { x: 0.6463, y: 0.3523 } } }" />
+<DrawnAnnotation text="412 Precondition Failed" label="Stale `&quot;v1&quot;`: the row is untouched" :geometry="{ label: { x: 0.7473, y: 0.6490, width: 0.4051 }, connector: { type: 'quadratic', start: { x: 0.5506, y: 0.6805 }, control: { x: 0.5571, y: 0.6476 }, end: { x: 0.5799, y: 0.6492 } } }" />
 
 ```kotlin
 import io.ktor.http.HttpHeaders
@@ -239,8 +239,7 @@ import io.ktor.server.util.getValue
 
 fun Route.renameProduct(products: ProductService) = put("/products/{id}") {
   val id: Long by call.pathParameters
-  val version = call.request.headers[HttpHeaders.IfMatch]?.toVersion()
-    ?: return@put call.respond(PreconditionRequired)
+  val version = call.request.headers[HttpHeaders.IfMatch]?.toVersion() ?: return@put call.respond(PreconditionRequired)
   val new = call.receive<NewProduct>()
   when (val result = products.rename(id, new.name, version)) {
     is UpdateProduct.Updated -> call.respond(result.product)
@@ -266,8 +265,8 @@ missing `If-Match` is refused here with `428`; that is a policy choice.
 
 # Personal data is not stored
 
-<DrawnAnnotation text="install(CachingHeaders)" label="On this route only" :geometry="{ label: { x: 0.5213, y: 0.2800, width: 0.1757 }, connector: { type: 'quadratic', start: { x: 0.3768, y: 0.3321 }, control: { x: 0.3851, y: 0.2753 }, end: { x: 0.4276, y: 0.2770 } } }" />
-<DrawnAnnotation text="CacheControl.NoStore(null)" label="No browser, no proxy keeps this response" :geometry="{ label: { x: 0.8152, y: 0.4946, width: 0.2639 }, connector: { type: 'quadratic', start: { x: 0.6974, y: 0.4175 }, control: { x: 0.6983, y: 0.4334 }, end: { x: 0.7075, y: 0.4586 } } }" />
+<DrawnAnnotation text="install(CachingHeaders)" label="On this route only" :geometry="{ label: { x: 0.5213, y: 0.2800, width: 0.1757 }, connector: { type: 'quadratic', start: { x: 0.3798, y: 0.3505 }, control: { x: 0.3866, y: 0.2866 }, end: { x: 0.4261, y: 0.2821 } } }" />
+<DrawnAnnotation text="CacheControl.NoStore(null)" label="No browser, no proxy keeps this response" :geometry="{ label: { x: 0.8175, y: 0.4710, width: 0.2639 }, connector: { type: 'quadratic', start: { x: 0.6910, y: 0.4190 }, control: { x: 0.6891, y: 0.4538 }, end: { x: 0.7075, y: 0.4586 } } }" />
 <DrawnAnnotation text="Cache-Control: no-store" />
 
 ```kotlin

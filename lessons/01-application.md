@@ -13,27 +13,6 @@ kodee: wave
 ## `main`, a module, a route, a test
 
 ---
-class: table-slide
----
-
-# One catalogue, five endpoints
-
-| Endpoint | Carries |
-| --- | --- |
-| `GET /products/{id}` | Parameters, JSON, `404`, persistence, conditional `GET` |
-| `POST /products` | Deserialization, validation, persistence, admin access |
-| `PUT /products/{id}` | Authenticated update, version precondition |
-| `GET /me` | Typed principal, a response that must not be stored |
-| `GET /public/info` | Content negotiation, `CORS` on one subtree |
-
-<!--
-The same small API for two hours. It starts with an in-memory repository
-and ends persisted, authenticated, and cacheable. A `Product` has a
-`version` from the first slide; part 6 needs it. Every change has a
-request in the prepared `.http` file, so each one has an observable result.
--->
-
----
 
 # `main` starts the server
 
@@ -140,10 +119,10 @@ test.
 # The test runs the same module
 
 <DrawnAnnotation text="testApplication" label="`ktor-server-test-host`: no port, no network" on="0"  :geometry="{ label: { x: 0.7111, y: 0.4225, width: 0.4058 }, connector: { type: 'quadratic', start: { x: 0.6072, y: 0.3215 }, control: { x: 0.6084, y: 0.3486 }, end: { x: 0.6077, y: 0.3813 } } }"/>
-<DrawnAnnotation text="module()" label="The function `main` calls" on="1"  :geometry="{ label: { x: 0.6537, y: 0.4324, width: 0.5708 }, connector: { type: 'quadratic', start: { x: 0.5130, y: 0.3664 }, control: { x: 0.5161, y: 0.3961 }, end: { x: 0.5313, y: 0.4099 } } }"/>
-<DrawnAnnotation text="client" on="2" label="Comes from `ApplicationTestBuilder`" :geometry="{ label: { x: 0.6436, y: 0.4764 }, connector: { type: 'quadratic', start: { x: 0.3162, y: 0.4625 }, control: { x: 0.3684, y: 0.4971 }, end: { x: 0.4663, y: 0.4807 } } }"/>
+<DrawnAnnotation text="module()" label="The function `main` calls" on="1"  :geometry="{ label: { x: 0.6537, y: 0.4324, width: 0.5708 }, connector: { type: 'quadratic', start: { x: 0.5130, y: 0.3713 }, control: { x: 0.5161, y: 0.4010 }, end: { x: 0.5313, y: 0.4148 } } }"/>
+<DrawnAnnotation text="client" on="2" label="Comes from `ApplicationTestBuilder`" :geometry="{ label: { x: 0.6566, y: 0.4765 }, connector: { type: 'quadratic', start: { x: 0.3162, y: 0.4625 }, control: { x: 0.3684, y: 0.4971 }, end: { x: 0.4663, y: 0.4807 } } }"/>
 
-<DrawnAnnotation text="assertEquals" on="3" label="Expected, actual: plain `kotlin.test` assertions" :geometry="{ label: { x: 0.6014, y: 0.6562, width: 0.4200 }, connector: { type: 'quadratic', start: { x: 0.2116, y: 0.6056 }, control: { x: 0.2851, y: 0.6677 }, end: { x: 0.4067, y: 0.6667 } } }" />
+<DrawnAnnotation text="assertEquals" on="3" label="Expected, actual: plain `kotlin.test` assertions" :geometry="{ label: { x: 0.5282, y: 0.6603, width: 0.4200 }, connector: { type: 'quadratic', start: { x: 0.2116, y: 0.6056 }, control: { x: 0.2851, y: 0.6677 }, end: { x: 0.4067, y: 0.6667 } } }" />
 <DrawnAnnotation text="assertEquals" :line="9" on="3" />
 
 ```kotlin
@@ -259,7 +238,7 @@ The YAML defaults allow local startup; environment variables override them.
 
 <DrawnAnnotation text="ApplicationConfig(&quot;application.yaml&quot;)" label="Read the file, and resolve variables" on="0"  :geometry="{ label: { x: 0.7782, y: 0.3961 }, connector: { type: 'quadratic', start: { x: 0.5254, y: 0.3737 }, control: { x: 0.5572, y: 0.3933 }, end: { x: 0.6010, y: 0.3980 } } }"/>
 <DrawnAnnotation text="getAs<Config>" label="deserialize into `Config`" on="1"  :geometry="{ label: { x: 0.4763, y: 0.3928 }, connector: { type: 'quadratic', start: { x: 0.2368, y: 0.4092 }, control: { x: 0.2982, y: 0.4212 }, end: { x: 0.3596, y: 0.3984 } } }"/>
-<DrawnAnnotation text="ktor-server-config-yaml" label="HOCON and Yaml support" on="2" />
+<DrawnAnnotation text="ktor-server-config-yaml" label="HOCON by default, and Yaml through explicit dependency" on="2"  :geometry="{ label: { x: 0.6222, y: 0.6985 }, connector: { type: 'quadratic', start: { x: 0.4700, y: 0.5504 }, control: { x: 0.4616, y: 0.6117 }, end: { x: 0.4700, y: 0.6675 } } }"/>
 
 ```kotlin
 import io.ktor.server.config.ApplicationConfig
@@ -471,7 +450,7 @@ here is that the module runs with whichever service the test passes in.
 
 # A test builder keeps the set-up in one place
 
-<DrawnAnnotation text="withProductCatalog" on="0" label="Common set-up lives in a test builder" :geometry="{ label: { x: 0.6200, y: 0.1970 } }" />
+<DrawnAnnotation text="withProductCatalog" on="0" label="Common set-up lives in a test builder" :geometry="{ label: { x: 0.6299, y: 0.1970 }, connector: { type: 'quadratic', start: { x: 0.3037, y: 0.2228 }, control: { x: 0.3727, y: 0.2293 }, end: { x: 0.4417, y: 0.1994 } } }" />
 <DrawnAnnotation text="ApplicationTestBuilder" on="1" label="Ktor's own test DSL stays available" :geometry="{ label: { x: 0.7200, y: 0.2950 } }" />
 <DrawnAnnotation text="context(TestProductCatalog)" on="2" label="Extended with the catalogue's own test utilities" :geometry="{ label: { x: 0.6600, y: 0.2950 } }" />
 <DrawnAnnotation text="withProductCatalog" :line="10" on="3" label="The test holds only what it tests" :geometry="{ label: { x: 0.6600, y: 0.5480 } }" />
@@ -520,46 +499,9 @@ database to seed rows, later a token for an admin.
 ---
 
 # A route is a path and a handler
-<DrawnAnnotation text="get(&quot;/products/{id}&quot;)" on="0" :geometry="{ label: { x: 0.7349, y: 0.3061, width: 0.3014 } }" />
-<DrawnAnnotation text="Long by call.pathParameters" label="Typed by delegation:
-`/products/abc` is a `400`" on="0" :geometry="{ label: { x: 0.7924, y: 0.3183, width: 0.4368 }, connector: { type: 'quadratic', start: { x: 0.5173, y: 0.3578 }, control: { x: 0.5979, y: 0.3659 }, end: { x: 0.6797, y: 0.3315 } } }" />
-
-<DrawnAnnotation text="products: ProductService" on="1" />
-<DrawnAnnotation text="products.find(id)" label="Call into business logic" on="1" :geometry="{ label: { x: 0.6802, y: 0.4054 }, connector: { type: 'quadratic', start: { x: 0.4729, y: 0.4534 }, control: { x: 0.5223, y: 0.4583 }, end: { x: 0.5693, y: 0.4257 } } }"/>
-
-<DrawnAnnotation text="call.respond(HttpStatusCode.NotFound)" on="2" />
-<DrawnAnnotation text="call.respondText(product.name)" on="2" label="`respond` to the incoming `call`"  :geometry="{ label: { x: 0.4745, y: 0.6711 } }"/>
-
-```kotlin
-import io.ktor.http.HttpStatusCode
-import io.ktor.server.application.Application
-import io.ktor.server.response.respond
-import io.ktor.server.response.respondText
-import io.ktor.server.routing.get
-import io.ktor.server.routing.routing
-import io.ktor.server.util.getValue
-
-fun Application.productRoutes(products: ProductService) =
-  routing { // [!this Routing]
-    get("/products/{id}") { // [!this RoutingContext]
-      val id: Long by call.pathParameters
-
-      val product = products.find(id)
-
-      if (product == null) call.respond(HttpStatusCode.NotFound)
-      else call.respondText(product.name) // [!smartcast product]
-    }
-  }
-```
-
----
-magic-move
----
-
-# A route is a path and a handler
 
 <DrawnAnnotation text="queryParameters" on="0" label="Typed delegation also exists for `queryParameters`" :geometry="{ label: { x: 0.7955, y: 0.3817, width: 0.2962 }, connector: { type: 'quadratic', start: { x: 0.5961, y: 0.4099 }, control: { x: 0.6202, y: 0.4211 }, end: { x: 0.6765, y: 0.3739 } } }"/>
-<DrawnAnnotation text="Boolean" on="1" label="Primitives, enums and lists,\nnullable when the parameter is optional" :geometry="{ label: { x: 0.7622, y: 0.3967, width: 0.2839 }, connector: { type: 'quadratic', start: { x: 0.3107, y: 0.4188 }, control: { x: 0.4757, y: 0.4476 }, end: { x: 0.6406, y: 0.3973 } } }"/>
+<DrawnAnnotation text="Boolean" on="1" label="Primitives, enums and lists,\nnullable when the parameter is optional" :geometry="{ label: { x: 0.7622, y: 0.3967, width: 0.2839 }, connector: { type: 'quadratic', start: { x: 0.3129, y: 0.4141 }, control: { x: 0.4757, y: 0.4476 }, end: { x: 0.6406, y: 0.3973 } } }"/>
 
 ```kotlin
 import io.ktor.http.HttpStatusCode

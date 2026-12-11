@@ -1,6 +1,6 @@
 ---
 theme: kotlin
-title: Ktor for Spring Boot developers
+title: Ktor for backend developers
 favicon: /ktor.svg
 transition: fade
 layout: cover
